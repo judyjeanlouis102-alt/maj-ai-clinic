@@ -1,511 +1,100 @@
-"use client";
-
 import Link from "next/link";
+import styles from "./page.module.css";
 
+const modules = [
+  { title: "Revenue cycle", description: "Organize professional claims, review coding and documentation, and track reimbursement evidence.", features: ["Claim preparation", "Payer rule review", "Payment reconciliation"], mark: "↗" },
+  { title: "Clinical documentation", description: "Prepare structured encounter notes and documentation for clinician review.", features: ["Encounter notes", "Documentation checklist", "Appeal drafts"], mark: "≡" },
+  { title: "Practice operations", description: "A foundation for connecting scheduling, provider workflows and virtual care.", features: ["Appointment workflow", "Provider scheduling", "Telehealth integration"], mark: "+" },
+];
 
 export default function LandingPage() {
-const demoNote = "SYNTHETIC EXAMPLE ONLY — documentation checklist for an illustrative imaging order. No patient information or payer decision.";
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <nav className={styles.nav} aria-label="Main navigation">
+          <Link href="/" className={styles.brand} aria-label="MAJClinic home">
+            <span className={styles.mark} aria-hidden="true">M<span>+</span></span>
+            <span>MAJ<span className={styles.brandLight}>Clinic</span><small>MAJ HEALTH GROUP</small></span>
+          </Link>
+          <div className={styles.navLinks}>
+            <a href="#platform">Platform</a>
+            <a href="#workflow">Workflow</a>
+          </div>
+          <Link href="/login" className={styles.navButton}>Sign in <span aria-hidden="true">↗</span></Link>
+        </nav>
+      </header>
 
-return (
-<main style={styles.page}>
-<nav style={styles.nav}>
-<div style={styles.brand}>
-<div style={styles.logo}>M</div>
-<div>
-<strong>MAJ Healthcare OS</strong>
-<p style={styles.brandSub}>AI Operating System for Modern Healthcare</p>
-</div>
-</div>
+      <section className={styles.hero}>
+        <div className={styles.heroInner}>
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}><span/> CLINICAL OPERATIONS PLATFORM</p>
+            <h1>Built for the way<br className={styles.desktopBreak}/> <em>healthcare works.</em></h1>
+            <p className={styles.lead}>Bring documentation, revenue cycle and practice operations into a single, purposeful workspace.</p>
+            <div className={styles.actions}>
+              <Link href="/login" className={styles.primary}>Enter workspace <span aria-hidden="true">→</span></Link>
+              <a href="#platform" className={styles.secondary}>Explore platform</a>
+            </div>
+            <p className={styles.pilotNote}>Preview environment · Synthetic records only. Live clinical transactions are not available.</p>
+          </div>
 
-<div style={styles.navLinks}>
-<Link href="/risk" style={styles.navLink}>Pilot access</Link>
-<Link href="/login" style={styles.navLink}>Login</Link>
-<Link href="/risk" style={styles.navButton}>Pilot access</Link>
-</div>
-</nav>
+          <div className={styles.preview} aria-label="Illustrative claims review workspace, not live data">
+            <div className={styles.previewTop}>
+              <div className={styles.windowDots} aria-hidden="true"><i/><i/><i/></div>
+              <span>MAJClinic workspace</span>
+              <span className={styles.demoLabel}>DEMO</span>
+            </div>
+            <div className={styles.previewBody}>
+              <aside className={styles.previewSidebar} aria-hidden="true">
+                <span className={styles.miniMark}>M<span>+</span></span>
+                <span>Overview</span>
+                <strong>Claims</strong>
+                <span>Documentation</span>
+                <span>Scheduling</span>
+              </aside>
+              <div className={styles.previewContent}>
+                <p className={styles.previewOverline}>REVENUE CYCLE</p>
+                <div className={styles.previewHeading}><h2>Claim review</h2><span>Needs review</span></div>
+                <p className={styles.previewMuted}>Synthetic example · CLM-DEMO-001</p>
+                <div className={styles.previewFields}>
+                  <div><small>Payer identity</small><strong>Unverified</strong></div>
+                  <div><small>Submission state</small><strong>Draft</strong></div>
+                </div>
+                <div className={styles.reviewList}>
+                  <h3>Readiness checklist</h3>
+                  {["Exact plan and eligibility", "Clinical documentation", "Procedure and diagnosis codes", "Authorization requirements"].map((item) => <div key={item}><span className={styles.reviewDot} aria-hidden="true">○</span><span>{item}</span><small>Review</small></div>)}
+                </div>
+                <div className={styles.previewFoot}><span className={styles.lock} aria-hidden="true">◇</span> Professional verification required before submission.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-<section style={styles.hero}>
-<div>
-<p style={styles.kicker}>AI HEALTHCARE OPERATING SYSTEM</p>
-<h1 style={styles.title}>
-One AI workspace for scheduling, claims, and clinical documentation.
-</h1>
+      <section id="platform" className={styles.section}>
+        <div className={styles.sectionIntro}>
+          <div><p className={styles.sectionKicker}>THE PLATFORM</p><h2>One connected practice.</h2></div>
+          <p>Three focused workspaces for the clinical and administrative teams behind every encounter.</p>
+        </div>
+        <div className={styles.moduleGrid}>
+          {modules.map((module)=><article className={styles.module} key={module.title}>
+            <span className={styles.moduleIcon} aria-hidden="true">{module.mark}</span>
+            <h3>{module.title}</h3><p>{module.description}</p>
+            <ul>{module.features.map(feature=><li key={feature}>{feature}</li>)}</ul>
+          </article>)}
+        </div>
+      </section>
 
-<p style={styles.subtitle}>
-MAJ Healthcare OS is being prepared for clinic pilots, including claims review, documentation, payer-network search and appointment workflows. Live patient transactions are not available. Do not enter real patient information.
-</p>
-
-<div style={styles.actions}>
-<Link href="/risk" style={styles.primaryButton}>Try Pilot access</Link>
-<Link href="/login" style={styles.secondaryButton}>Enter Platform</Link>
-</div>
-
-<div style={styles.trustBar}>
-<span>Planned scheduling</span>
-<span>Claims review pilot</span>
-<span>Authorization pilot</span>
-<span>Documentation pilot</span>
-</div>
-</div>
-
-<div style={styles.demoCard}>
-<p style={styles.sectionLabel}>SYNTHETIC WORKFLOW PREVIEW</p>
-<h2 style={styles.demoTitle}>Explore the planned documentation workflow.</h2>
-
-<textarea
-style={styles.textarea}
-value={demoNote}
-readOnly aria-label="Synthetic example; no patient data"
-/>
-
-<Link href="/risk" style={styles.demoButton}>Sign in to pilot</Link>
-
-<div style={styles.demoMetrics}>
-<MiniMetric label="Module" value="Claims AI" />
-<MiniMetric label="Payer" value="Aetna" />
-<MiniMetric label="Output" value="Audit + Letters" />
-</div>
-</div>
-</section>
-
-<section style={styles.modules}>
-<Module
-title="Appointment Scheduling"
-text="Online booking, calendar sync, appointment workflows, SMS reminders, and patient intake."
-items={["Online booking", "Calendar sync", "SMS reminders", "Patient intake"]}
-/>
-
-<Module
-title="Claims Intelligence"
-text="Denial recovery, prior authorization validation, payer-policy audits, and revenue-at-risk review."
-items={["Denial recovery", "Prior authorization", "Payer audits", "Revenue risk"]}
-featured
-/>
-
-<Module
-title="Clinical Documentation Assistant"
-text="Visit summaries, SOAP notes, chart support, clinical notes, and medical necessity statements."
-items={["SOAP notes", "Visit summaries", "Chart support", "Medical necessity"]}
-/>
-</section>
-
-<section style={styles.featureGrid}>
-<Feature title="Payer Policy Audit" text="Compare clinical notes against payer-specific rules stored in Supabase." />
-<Feature title="Medical Necessity Letters" text="Generate pre-authorization and appeal-ready medical necessity letters." />
-<Feature title="Provider Addenda" text="Create provider-ready documentation suggestions for review and signature." />
-<Feature title="Submission Readiness Score" text="Show if documentation is ready, needs review, or should be blocked." />
-<Feature title="Revenue Impact" text="Use real fee schedule data instead of fake AI-generated reimbursement numbers." />
-<Feature title="Appointment Automation" text="Support future booking, reminders, calendar sync, and patient workflows." />
-</section>
-
-<section style={styles.valueSection}>
-<p style={styles.kicker}>BUILT FOR CLINICS AND BILLING TEAMS</p>
-<h2 style={styles.sectionTitle}>
-From patient appointment to clean claim submission.
-</h2>
-
-<div style={styles.workflow}>
-<Step number="1" title="Schedule Visit" />
-<Step number="2" title="Generate Clinical Note" />
-<Step number="3" title="Check Payer Rules" />
-<Step number="4" title="Validate Prior Auth" />
-<Step number="5" title="Submit Cleaner Claim" />
-</div>
-</section>
-
-<section style={styles.pricingSection}>
-<p style={styles.kicker}>PROPOSED PILOT PLANS — NOT YET AVAILABLE FOR PURCHASE</p>
-<h2 style={styles.sectionTitle}>Start focused. Expand gradually.</h2>
-
-<div style={styles.pricingGrid}>
-<Plan
-name="Starter"
-price="$299/mo"
-features={["Risk scanner", "500 audits/month", "Claim draft", "Basic support"]}
-/>
-<Plan
-name="Professional"
-price="$999/mo"
-featured
-features={[
-"Unlimited audits",
-"Medical necessity package",
-"Prior authorization validation",
-"Revenue impact",
-"Provider addenda",
-]}
-/>
-<Plan
-name="Enterprise"
-price="Custom"
-features={[
-"Scheduling module",
-"Claims module",
-"Clinical documentation module",
-"Multi-clinic access",
-"Custom payer rules",
-]}
-/>
-</div>
-</section>
-
-<section style={styles.finalCta}>
-<p style={styles.kicker}>MAJ HEALTHCARE OS</p>
-<h2>Automate the work between the visit and the claim.</h2>
-<p>
-Start with Aetna neurology MRI claim intelligence, then expand into scheduling,
-documentation, prior authorization, and full clinic workflow automation.
-</p>
-<Link href="/risk" style={styles.primaryButton}>Request pilot access</Link>
-</section>
-</main>
-);
+      <section id="workflow" className={styles.workflow}>
+        <div><p className={styles.sectionKicker}>THE WORKFLOW</p><h2>From encounter to reconciliation.</h2><p>Designed to keep clinical judgment, verified payer evidence and professional approval at the center of the process.</p></div>
+        <ol>
+          {["Prepare the encounter", "Review documentation and payer evidence", "Approve the claim", "Reconcile the payer response"].map(step=><li key={step}>{step}</li>)}
+        </ol>
+      </section>
+      <footer className={styles.footer}>
+        <div><strong>MAJClinic</strong><span>MAJ Health Group</span></div>
+        <p>Preview only. Do not enter real patient or insurance information.</p>
+        <Link href="/login">Sign in →</Link>
+      </footer>
+    </main>
+  );
 }
-
-function Module({
-title,
-text,
-items,
-featured,
-}: {
-title: string;
-text: string;
-items: string[];
-featured?: boolean;
-}) {
-return (
-<div style={featured ? styles.moduleFeatured : styles.module}>
-<h3>{title}</h3>
-<p>{text}</p>
-<div style={styles.moduleItems}>
-{items.map((item) => (
-<span key={item}>✓ {item}</span>
-))}
-</div>
-</div>
-);
-}
-
-function Feature({ title, text }: { title: string; text: string }) {
-return (
-<div style={styles.featureCard}>
-<h3>{title}</h3>
-<p>{text}</p>
-</div>
-);
-}
-
-function MiniMetric({ label, value }: { label: string; value: string }) {
-return (
-<div style={styles.miniMetric}>
-<p>{label}</p>
-<strong>{value}</strong>
-</div>
-);
-}
-
-function Step({ number, title }: { number: string; title: string }) {
-return (
-<div style={styles.step}>
-<span>{number}</span>
-<strong>{title}</strong>
-</div>
-);
-}
-
-function Plan({
-name,
-price,
-features,
-featured,
-}: {
-name: string;
-price: string;
-features: string[];
-featured?: boolean;
-}) {
-return (
-<div style={featured ? styles.planFeatured : styles.plan}>
-<h3>{name}</h3>
-<h2>{price}</h2>
-{features.map((f) => (
-<p key={f}>✓ {f}</p>
-))}
-<Link href="/login" style={featured ? styles.primaryButton : styles.secondaryButton}>
-Pilot access
-</Link>
-</div>
-);
-}
-
-const styles: Record<string, React.CSSProperties> = {
-page: {
-minHeight: "100vh",
-background:
-"radial-gradient(circle at top left,#dbeafe 0%,#eef5ff 26%,#f8fafc 62%,#ffffff 100%)",
-fontFamily: "Inter, Arial, sans-serif",
-color: "#0f172a",
-},
-nav: {
-maxWidth: 1320,
-margin: "0 auto",
-padding: "26px 30px",
-display: "flex",
-justifyContent: "space-between",
-alignItems: "center",
-},
-brand: {
-display: "flex",
-gap: 14,
-alignItems: "center",
-},
-logo: {
-width: 46,
-height: 46,
-borderRadius: 16,
-background: "linear-gradient(135deg,#0f172a,#2563eb)",
-color: "white",
-display: "grid",
-placeItems: "center",
-fontWeight: 950,
-boxShadow: "0 18px 40px rgba(37,99,235,.25)",
-},
-brandSub: {
-margin: 0,
-fontSize: 12,
-color: "#64748b",
-},
-navLinks: {
-display: "flex",
-gap: 16,
-alignItems: "center",
-},
-navLink: {
-textDecoration: "none",
-color: "#334155",
-fontWeight: 900,
-},
-navButton: {
-textDecoration: "none",
-padding: "12px 18px",
-borderRadius: 999,
-background: "#0f172a",
-color: "white",
-fontWeight: 900,
-},
-hero: {
-maxWidth: 1320,
-margin: "0 auto",
-padding: "70px 30px 50px",
-display: "grid",
-gridTemplateColumns: "1.1fr .9fr",
-gap: 42,
-alignItems: "center",
-},
-kicker: {
-color: "#2563eb",
-fontSize: 12,
-fontWeight: 950,
-letterSpacing: 2,
-textTransform: "uppercase",
-},
-title: {
-fontSize: 76,
-lineHeight: 0.96,
-margin: "12px 0",
-letterSpacing: "-0.07em",
-fontWeight: 950,
-},
-subtitle: {
-fontSize: 20,
-lineHeight: 1.7,
-color: "#64748b",
-maxWidth: 780,
-},
-actions: {
-display: "flex",
-gap: 14,
-marginTop: 28,
-flexWrap: "wrap",
-},
-primaryButton: {
-display: "inline-block",
-textDecoration: "none",
-background: "linear-gradient(135deg,#2563eb,#1d4ed8)",
-color: "white",
-padding: "15px 24px",
-borderRadius: 16,
-fontWeight: 950,
-boxShadow: "0 18px 40px rgba(37,99,235,.28)",
-},
-secondaryButton: {
-display: "inline-block",
-textDecoration: "none",
-background: "rgba(255,255,255,.9)",
-color: "#111827",
-padding: "15px 24px",
-borderRadius: 16,
-fontWeight: 950,
-border: "1px solid #e5e7eb",
-},
-trustBar: {
-marginTop: 32,
-display: "flex",
-gap: 18,
-flexWrap: "wrap",
-color: "#334155",
-fontWeight: 900,
-},
-demoCard: {
-background: "rgba(255,255,255,.92)",
-borderRadius: 34,
-padding: 30,
-boxShadow: "0 36px 90px rgba(15,23,42,.14)",
-border: "1px solid rgba(255,255,255,.75)",
-backdropFilter: "blur(16px)",
-},
-sectionLabel: {
-color: "#2563eb",
-fontSize: 12,
-fontWeight: 950,
-letterSpacing: 1.5,
-textTransform: "uppercase",
-},
-demoTitle: {
-fontSize: 34,
-marginTop: 8,
-letterSpacing: "-0.04em",
-},
-textarea: {
-width: "100%",
-minHeight: 190,
-padding: 18,
-borderRadius: 20,
-border: "1px solid #dbe4f0",
-fontSize: 15,
-lineHeight: 1.65,
-background: "#f8fafc",
-},
-demoButton: {
-marginTop: 16,
-display: "block",
-textAlign: "center",
-textDecoration: "none",
-background: "linear-gradient(135deg,#2563eb,#0f172a)",
-color: "white",
-padding: 16,
-borderRadius: 18,
-fontWeight: 950,
-},
-demoMetrics: {
-marginTop: 18,
-display: "grid",
-gridTemplateColumns: "repeat(3,1fr)",
-gap: 12,
-},
-miniMetric: {
-background: "#f8fafc",
-borderRadius: 18,
-padding: 14,
-border: "1px solid #e5e7eb",
-},
-modules: {
-maxWidth: 1320,
-margin: "0 auto",
-padding: "30px",
-display: "grid",
-gridTemplateColumns: "repeat(3,1fr)",
-gap: 20,
-},
-module: {
-background: "white",
-borderRadius: 30,
-padding: 28,
-border: "1px solid #e5e7eb",
-boxShadow: "0 18px 45px rgba(15,23,42,.06)",
-},
-moduleFeatured: {
-background: "linear-gradient(135deg,#0f172a,#1e3a8a)",
-color: "white",
-borderRadius: 30,
-padding: 28,
-border: "1px solid #1e293b",
-boxShadow: "0 30px 80px rgba(15,23,42,.28)",
-},
-moduleItems: {
-marginTop: 18,
-display: "grid",
-gap: 10,
-fontWeight: 900,
-},
-featureGrid: {
-maxWidth: 1320,
-margin: "0 auto",
-padding: "30px",
-display: "grid",
-gridTemplateColumns: "repeat(3,1fr)",
-gap: 18,
-},
-featureCard: {
-background: "rgba(255,255,255,.92)",
-borderRadius: 26,
-padding: 24,
-border: "1px solid #e5e7eb",
-boxShadow: "0 14px 34px rgba(15,23,42,.05)",
-},
-valueSection: {
-maxWidth: 1320,
-margin: "0 auto",
-padding: "75px 30px",
-},
-sectionTitle: {
-fontSize: 50,
-margin: "8px 0 24px",
-letterSpacing: "-0.05em",
-},
-workflow: {
-display: "grid",
-gridTemplateColumns: "repeat(5,1fr)",
-gap: 14,
-},
-step: {
-background: "#0f172a",
-color: "white",
-borderRadius: 22,
-padding: 22,
-},
-pricingSection: {
-maxWidth: 1320,
-margin: "0 auto",
-padding: "40px 30px 80px",
-},
-pricingGrid: {
-display: "grid",
-gridTemplateColumns: "repeat(3,1fr)",
-gap: 20,
-},
-plan: {
-background: "white",
-borderRadius: 30,
-padding: 28,
-border: "1px solid #e5e7eb",
-boxShadow: "0 18px 45px rgba(15,23,42,.06)",
-},
-planFeatured: {
-background: "#0f172a",
-color: "white",
-borderRadius: 30,
-padding: 28,
-border: "1px solid #1e293b",
-boxShadow: "0 30px 80px rgba(15,23,42,.28)",
-},
-finalCta: {
-margin: "0 auto 60px",
-maxWidth: 1220,
-padding: 56,
-borderRadius: 36,
-background: "linear-gradient(135deg,#dbeafe,#ffffff)",
-textAlign: "center",
-border: "1px solid #e5e7eb",
-},
-};

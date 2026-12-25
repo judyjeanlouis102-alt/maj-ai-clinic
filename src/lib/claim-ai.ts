@@ -1,5 +1,4 @@
 import OpenAI from "openai";
-import { buildKnowledgeBrain } from "@/lib/knowledge";
 export async function analyzeClaim(input: string) {
 if (!process.env.OPENAI_API_KEY) throw new Error("AI service not configured.");
 const client = new OpenAI({apiKey:process.env.OPENAI_API_KEY});

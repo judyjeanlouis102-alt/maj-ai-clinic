@@ -173,9 +173,9 @@ status: "success",
 route: "/api/claims/analyze",
 ...result,
 });
-} catch (error: any) {
+} catch {
 return NextResponse.json(
-{ error: error.message || "Claims analysis failed." },
+{ error: "Claims analysis failed." },
 { status: 500 }
 );
 }

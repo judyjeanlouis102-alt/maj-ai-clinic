@@ -62,7 +62,7 @@ submittedAt: submission.submittedAt,
 rawResponse: submission.rawResponse,
 },
 });
-} catch (error: any) {
+} catch {
 console.error("Claim operation failed.");
 
 return NextResponse.json(

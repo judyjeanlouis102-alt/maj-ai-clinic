@@ -98,9 +98,9 @@ Return JSON exactly like this:
     const result = JSON.parse(text);
 
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
-      { error: error.message || "Scribe generation failed." },
+      { error: "Scribe generation failed." },
       { status: 500 }
     );
   }

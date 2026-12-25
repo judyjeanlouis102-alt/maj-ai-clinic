@@ -80,8 +80,8 @@ data.missingClinicalInfo?.join("\n- ") || "None listed"
 }`
 );
 }
-} catch (err: any) {
-alert(err.message || "Something went wrong");
+} catch {
+alert("Claim analysis could not be completed.");
 } finally {
 setLoading(false);
 }

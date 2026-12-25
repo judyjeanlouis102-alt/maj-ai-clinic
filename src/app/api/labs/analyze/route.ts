@@ -54,7 +54,7 @@ explanation: response.choices[0].message.content,
 headers: { "Content-Type": "application/json" },
 }
 );
-} catch (error) {
+} catch {
 console.error("Clinical processing failed.");
 
 return new Response(

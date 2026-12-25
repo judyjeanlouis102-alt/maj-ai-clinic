@@ -29,7 +29,7 @@ claimRecord,
 validation,
 payerRules
 );
-const denialRecovery = buildDenialRecovery(
+const denialRecovery = await buildDenialRecovery(
 claimRecord,
 validation,
 payerRules,
@@ -42,7 +42,7 @@ validation,
 payerRules,
 denialRecovery,
 });
-} catch (error: any) {
+} catch {
 console.error("Claim recovery failed.");
 
 return NextResponse.json(

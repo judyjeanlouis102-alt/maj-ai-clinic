@@ -4,7 +4,8 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
-function safeJsonParse(text: string) {
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+function safeJsonParse(text: string): Record<string, unknown> {
   try {
     let cleaned = text.replace(/```json/g, "").replace(/```/g, "").trim();
 
@@ -15,13 +16,14 @@ function safeJsonParse(text: string) {
       cleaned = cleaned.slice(firstBrace, lastBrace + 1);
     }
 
-    return JSON.parse(cleaned);
+    const parsed: unknown = JSON.parse(cleaned);
+    return isRecord(parsed) ? parsed : {};
   } catch {
     return {};
   }
 }
 
-function normalize(value: string) {
+function normalize(value: unknown) {
   return String(value || "").trim().toLowerCase();
 }
 
@@ -58,7 +60,7 @@ export async function POST(req: Request) {
 
     // Missing plan or provenance is never treated as a match. Exact code
     // only; do not infer coverage from another plan or service category.
-    const policies = (allPolicies || []).filter((p: any) =>
+    const policies = ((allPolicies || []) as unknown[]).filter(isRecord).filter(p =>
       normalize(p.payer_name) === normalize(payerName) &&
       normalize(p.plan_type) === normalize(planType) &&
       normalize(p.cpt_code) === normalize(cptCode) &&
@@ -67,7 +69,7 @@ export async function POST(req: Request) {
       p.source_url.startsWith("https://") &&
       typeof p.effective_from === "string" &&
       p.effective_from <= new Date().toISOString().slice(0,10) &&
-      (!p.effective_to || p.effective_to >= new Date().toISOString().slice(0,10))
+      (!p.effective_to || (typeof p.effective_to === "string" && p.effective_to >= new Date().toISOString().slice(0,10)))
     );
     const policy = policies.length === 1 ? policies[0] : null;
 
@@ -274,11 +276,11 @@ Return JSON exactly in this structure:
     const resultText = completion.choices[0].message.content || "{}";
     const result = safeJsonParse(resultText);
 
-    const checklist = Array.isArray(result.checklist) ? result.checklist.filter((x: any) => x && typeof x === "object").map((x: any) => ({...x, sourceUrl: policy.source_url, sourceName: policy.policy_name || policy.name || "Matched policy", lastVerified: "", sourceNote: "AI-generated assessment; reviewer must match each item against the actual policy."})) : [];
+    const checklist = Array.isArray(result.checklist) ? (result.checklist as unknown[]).filter(isRecord).map(x => ({...x, status: typeof x.status === "string" ? x.status : "unclear", severity: typeof x.severity === "string" ? x.severity : "critical", sourceUrl: policy.source_url, sourceName: policy.policy_name || policy.name || "Matched policy", lastVerified: "", sourceNote: "AI-generated assessment; reviewer must match each item against the actual policy."})) : [];
     const totalItems = checklist.length;
 
     const metItems = checklist.filter(
-      (item: any) => String(item.status || "").toLowerCase() === "met"
+      item => String(item.status || "").toLowerCase() === "met"
     ).length;
 
     let checklistScore =
@@ -288,7 +290,7 @@ Return JSON exactly in this structure:
       Array.isArray(result.criticalBlockers) && result.criticalBlockers.length > 0;
 
     const hasMissingCriticalChecklistItem = checklist.some(
-      (item: any) =>
+      item =>
         String(item.severity || "").toLowerCase() === "critical" &&
         ["missing", "unclear"].includes(String(item.status || "").toLowerCase())
     );
@@ -364,7 +366,7 @@ Return JSON exactly in this structure:
     };
 
     return NextResponse.json(finalResult);
-  } catch (error: any) {
+  } catch {
 
 
     return NextResponse.json(

@@ -175,7 +175,9 @@ export type PayerRuleResult = {
   issues: {severity: "BLOCKER" | "WARNING"; title: string; message: string}[];
   notes: string[];
 };
-export function evaluatePayerRules(_legacyClaim: unknown): PayerRuleResult {
+export function evaluatePayerRules(legacyClaim: unknown): PayerRuleResult {
+  // Legacy narrative is deliberately not accepted as verified policy evidence.
+  void legacyClaim;
   return {
     payerKey: "UNVERIFIED_PLAN",
     issues: [{

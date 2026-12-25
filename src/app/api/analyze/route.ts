@@ -353,9 +353,9 @@ typeof result.denialAvoided === "number"
 ? result.denialAvoided
 : revenue.denialAvoided,
 });
-} catch (error: any) {
+} catch {
 return NextResponse.json(
-{ error: error.message || "Server error" },
+{ error: "Server error" },
 { status: 500 }
 );
 }

@@ -22,7 +22,7 @@ const adapter = getSubmissionAdapter(adapterName);
 const status = await adapter.checkStatus(externalId);
 
 return NextResponse.json(status);
-} catch (error: any) {
+} catch {
 console.error("Claim operation failed.");
 
 return NextResponse.json(

@@ -62,7 +62,7 @@ recommendation: documentationIntelligence.recommendation,
 medicalNecessityStatement:
 documentationIntelligence.medicalNecessityStatement,
 });
-} catch (error: any) {
+} catch {
 console.error("Claim analysis failed.");
 
 return NextResponse.json(

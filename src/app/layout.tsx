@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MAJ Healthcare OS",
+  title: "MAJClinic | Clinical Operations",
   description: "Clinic workflow and insurance readiness pilot. No live patient transactions." ,
 };
 

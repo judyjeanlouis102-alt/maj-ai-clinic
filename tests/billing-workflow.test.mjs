@@ -61,3 +61,18 @@ test('marketplace read-only bridge strips patient identity and visit reason; pri
  assert.throws(()=>buildPrivateMeetingPlan({...result[0],status:'pending'},'2026-12-29T10:00:00-05:00',30),/confirmed/);
  assert.throws(()=>buildPrivateMeetingPlan(result[0],'2026-12-29T10:00:00',30),/time zone/);
 });
+test('invalid nested elements, numeric codes and units cannot pass claim validation',()=>{
+ for(const mutate of [p=>p.serviceLines=[null],p=>p.serviceLines[0].procedureCode.code=99213,p=>p.serviceLines[0].units=1,p=>p.otherInsured={},p=>p.billing.billingProvider=null,p=>p.serviceLines[0].datesOfService=null]){
+  const p=payload();mutate(p);assert.throws(()=>validateProfessionalClaim(p,identity));
+ }
+});
+test('malformed vendor receipts are rejected; credentialed transport does not follow redirects',async()=>{
+ for(const value of [null,[],{claimId,submissionId,errors:"unexpected"},{claimId:123,submissionId}]){
+  await assert.rejects(submitProfessionalClaim('fake-test-only',payload(),identity,uid,async(_url,opts)=>{assert.equal(opts.redirect,'error');return Response.json(value);}));
+ }
+});
+test('invalid enrollment rows and marketplace records do not establish identity',async()=>{
+ assert.equal((await verifyEnrollment('fake-test-only',identity,'AETNA','professionalClaimSubmission',async()=>Response.json({items:[null,{},42]}))).verified,false);
+ const result=await listMarketplaceAppointments('test',async()=>Response.json({appointments:[null,{}, {id:5},{id:uid,status:'confirmed',lead_fee_paid:true,payment_status:'unpaid'}]}));
+ assert.equal(result.length,1);assert.equal(result[0].paymentVerified,false);
+});
