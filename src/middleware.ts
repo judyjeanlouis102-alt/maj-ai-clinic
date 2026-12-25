@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { configuredServerSupabaseEndpoint } from "./lib/supabase-endpoint";
+import { approvedScribeRequest, clinicalScribeApproval } from "./lib/clinical-scribe";
 import { isIsolatedRehearsal } from "./lib/release-mode";
 
 const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance", "billing"]);
@@ -8,6 +9,23 @@ const staffRoles = new Set(["admin", "clinic_admin", "clinician", "provider", "b
 
 export async function middleware(req: NextRequest) {
   const segment = req.nextUrl.pathname.split("/")[1];
+  const path = req.nextUrl.pathname;
+  // Only these exact endpoints may bypass the general public API block.
+  // Every handler independently verifies the approved host and authorization.
+  if (path === "/clinical-scribe") {
+    const res = NextResponse.next();
+    res.headers.set("Cache-Control", "private, no-store");
+    res.headers.set("Referrer-Policy", "no-referrer");
+    res.headers.set("X-Frame-Options", "DENY");
+    res.headers.set("Permissions-Policy", approvedScribeRequest(req.headers) && clinicalScribeApproval().dictation ? "microphone=(self)" : "microphone=()");
+    return res;
+  }
+  if (path === "/api/clinical-scribe" || path === "/api/clinical-scribe/transcribe") {
+    if (!approvedScribeRequest(req.headers, clinicalScribeApproval(), req.method !== "GET")) {
+      return NextResponse.json({error:"MAJClinic public demonstration only. Approved clinical access is unavailable."},{status:503,headers:{"Cache-Control":"no-store"}});
+    }
+    return NextResponse.next();
+  }
   // The public release permits only static/demo content. Reject every API,
   // including webhooks, before reading request bodies or contacting auth.
   if (!isIsolatedRehearsal()) {

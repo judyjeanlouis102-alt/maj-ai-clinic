@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useState} from "react";
 import {buildSampleScribeNote, scribeEncounters} from "@/lib/sample-scribe";
 import styles from "./ClinicWorkspace.module.css";
@@ -14,6 +15,7 @@ export default function SampleScribe(){
  const choose=(value:string)=>{const next=scribeEncounters.find(item=>item.id===value)!;setId(value);setSelected(next.statements.map(item=>item.id));clearDraft();};
  return <>
   <div className={styles.heading}><div><p className={styles.kicker}>CLINICAL DOCUMENTATION</p><h1>Clinical Scribe</h1><p>Organize documented observations into a structured, unsigned encounter note.</p></div><span className={styles.status+" "+styles.amber}>Sample records only</span></div>
+  <div className={styles.feedback}>For real patient documentation and voice dictation, <Link href="/clinical-scribe"><strong>open Clinical staff access →</strong></Link>. Clinical entry remains locked pending approved hosting and services.</div>
   <div className={styles.scribeGrid}>
    <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Encounter details</h2><p>Choose a fictional visit and its documented statements.</p></div><span className={styles.status+" "+styles.slate}>{encounter.id}</span></div>
     <label className={styles.scribeLabel} htmlFor="sample-scribe-visit">Sample encounter</label><select id="sample-scribe-visit" className={styles.scribeSelect} value={id} onChange={e=>choose(e.target.value)}>{scribeEncounters.map(item=><option key={item.id} value={item.id}>{item.specialty} — {item.title}</option>)}</select>
