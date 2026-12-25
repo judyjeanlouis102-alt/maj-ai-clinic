@@ -21,7 +21,7 @@ for (const [path, method, status, origin] of cases) {
   assert.equal(response.status, status);
   if (path === '/') {
     const html = await response.text();
-    for (const expected of ['MAJClinic','Clinical Operations','healthcare works.','Synthetic records only','Claim review','Professional verification required','/login','id="platform"','id="workflow"']) assert.ok(html.includes(expected),expected);
+    for (const expected of ['MAJClinic','Clinical Operations','Medicine first.','synthetic data only','Claim review','verified evidence','/login','id="platform"','id="workflow"']) assert.ok(html.includes(expected),expected);
     assert.doesNotMatch(html,/AI workspace|AI Operating System|AI HEALTHCARE OPERATING SYSTEM|Claims AI/i);
   }
 }

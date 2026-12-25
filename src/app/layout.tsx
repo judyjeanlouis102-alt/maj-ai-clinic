@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MAJClinic | Clinical Operations",
-  description: "Clinic workflow and insurance readiness pilot. No live patient transactions.",
+  title: "MAJClinic | Clinical Operations & Revenue Cycle",
+  description: "A unified clinical operations workspace for practice workflows, documentation and revenue cycle. Sample records only; live clinical transactions unavailable.",
   robots: {index:false,follow:false},
 };
 
@@ -29,11 +29,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {(
-          <div role="status" style={{ background: "#15304d", color: "#fff", textAlign: "center", padding: "10px 16px", fontSize: 14, fontWeight: 600 }}>
-            {isIsolatedRehearsal()?"MAJClinic isolated rehearsal":"MAJClinic development demonstration"} — synthetic data only. Never enter real patient or insurance information.
-          </div>
-        )}
+        {isIsolatedRehearsal() && <div role="status" style={{background:"#15304d",color:"#fff",textAlign:"center",padding:"10px 16px",fontSize:14,fontWeight:600}}>Isolated rehearsal — synthetic data only. Never enter real patient or insurance information.</div>}
         {children}
       </body>
     </html>

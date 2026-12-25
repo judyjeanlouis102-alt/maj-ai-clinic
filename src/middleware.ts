@@ -16,7 +16,7 @@ export async function middleware(req: NextRequest) {
       {status:503,headers:{"Cache-Control":"no-store"}}
     );
     if (segment === "login" || protectedPages.has(segment)) {
-      return NextResponse.redirect(new URL("/demo",req.url),307);
+      return NextResponse.redirect(new URL("/workspace",req.url),307);
     }
     return NextResponse.next();
   }
