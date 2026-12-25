@@ -50,6 +50,7 @@ return (
 <NavItem href="/claims" label="Denied Claim Recovery" />
 <NavItem href="/risk" label="Prior Authorization" />
 <NavItem href="/insurance" label="Insurance Network" />
+<NavItem href="/billing" label="Billing & Remittance" />
 <NavItem href="/scribe" label="Clinical Documentation Assistant" />
 <NavItem href="/telehealth" label="Telehealth" />
 <NavItem href="/" label="Public Website" />

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance"]);
+const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance", "billing"]);
 const staffRoles = new Set(["admin", "clinic_admin", "clinician", "provider", "biller", "staff"]);
 
 export async function middleware(req: NextRequest) {

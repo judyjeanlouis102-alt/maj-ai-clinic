@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+
 
 export default function LandingPage() {
-const [demoNote, setDemoNote] = useState(
-"Aetna Commercial patient scheduled for MRI Brain w/wo contrast CPT 70553. Symptoms include worsening headaches, dizziness, visual aura, and failed conservative treatment. Prior authorization documentation is available."
-);
+const demoNote = "SYNTHETIC EXAMPLE ONLY — documentation checklist for an illustrative imaging order. No patient information or payer decision.";
 
 return (
 <main style={styles.page}>
@@ -20,9 +18,9 @@ return (
 </div>
 
 <div style={styles.navLinks}>
-<Link href="/risk" style={styles.navLink}>Live Demo</Link>
+<Link href="/risk" style={styles.navLink}>Pilot access</Link>
 <Link href="/login" style={styles.navLink}>Login</Link>
-<Link href="/risk" style={styles.navButton}>Try Demo</Link>
+<Link href="/risk" style={styles.navButton}>Pilot access</Link>
 </div>
 </nav>
 
@@ -34,35 +32,33 @@ One AI workspace for scheduling, claims, and clinical documentation.
 </h1>
 
 <p style={styles.subtitle}>
-MAJ Healthcare OS helps clinics streamline online booking, appointment
-reminders, payer-policy audits, denial recovery, prior authorization,
-SOAP notes, medical necessity letters, and claim-ready documentation.
+MAJ Healthcare OS is being prepared for clinic pilots, including claims review, documentation, payer-network search and appointment workflows. Live patient transactions are not available. Do not enter real patient information.
 </p>
 
 <div style={styles.actions}>
-<Link href="/risk" style={styles.primaryButton}>Try Live Demo</Link>
+<Link href="/risk" style={styles.primaryButton}>Try Pilot access</Link>
 <Link href="/login" style={styles.secondaryButton}>Enter Platform</Link>
 </div>
 
 <div style={styles.trustBar}>
-<span>✓ Scheduling</span>
-<span>✓ Claims Intelligence</span>
-<span>✓ Prior Authorization</span>
-<span>✓ Clinical Notes</span>
+<span>Planned scheduling</span>
+<span>Claims review pilot</span>
+<span>Authorization pilot</span>
+<span>Documentation pilot</span>
 </div>
 </div>
 
 <div style={styles.demoCard}>
-<p style={styles.sectionLabel}>LIVE AI WORKFLOW PREVIEW</p>
-<h2 style={styles.demoTitle}>Paste a note. Detect risk. Generate documentation.</h2>
+<p style={styles.sectionLabel}>SYNTHETIC WORKFLOW PREVIEW</p>
+<h2 style={styles.demoTitle}>Explore the planned documentation workflow.</h2>
 
 <textarea
 style={styles.textarea}
 value={demoNote}
-onChange={(e) => setDemoNote(e.target.value)}
+readOnly aria-label="Synthetic example; no patient data"
 />
 
-<Link href="/risk" style={styles.demoButton}>Run Risk Scanner Demo</Link>
+<Link href="/risk" style={styles.demoButton}>Sign in to pilot</Link>
 
 <div style={styles.demoMetrics}>
 <MiniMetric label="Module" value="Claims AI" />
@@ -118,7 +114,7 @@ From patient appointment to clean claim submission.
 </section>
 
 <section style={styles.pricingSection}>
-<p style={styles.kicker}>PILOT PLANS</p>
+<p style={styles.kicker}>PROPOSED PILOT PLANS — NOT YET AVAILABLE FOR PURCHASE</p>
 <h2 style={styles.sectionTitle}>Start focused. Expand gradually.</h2>
 
 <div style={styles.pricingGrid}>
@@ -160,7 +156,7 @@ features={[
 Start with Aetna neurology MRI claim intelligence, then expand into scheduling,
 documentation, prior authorization, and full clinic workflow automation.
 </p>
-<Link href="/risk" style={styles.primaryButton}>Try the Demo</Link>
+<Link href="/risk" style={styles.primaryButton}>Request pilot access</Link>
 </section>
 </main>
 );
@@ -236,7 +232,7 @@ return (
 <p key={f}>✓ {f}</p>
 ))}
 <Link href="/login" style={featured ? styles.primaryButton : styles.secondaryButton}>
-Start Pilot
+Pilot access
 </Link>
 </div>
 );

@@ -51,9 +51,10 @@ export default function InsurancePage() {
         <h2 style={{fontSize:22,fontWeight:700}}>Transaction readiness</h2>
         <ul style={{lineHeight:2,listStyle:"disc",paddingLeft:20}}>
           <li>270/271 eligibility: test integration implemented; credentials pending.</li>
-          <li>837 claims, 277CA acknowledgments, 276/277 status, 835 remittance: live enrollment and integration pending.</li>
+          <li>837P submission, vendor claim status, 835 ERA matching and enrollment verification: guarded billing workflow developed; sandbox and live vendor verification pending.</li>
           <li>Prior authorization: member/plan-specific policy and submission channel must be verified.</li>
         </ul>
+        <Link href="/billing" style={{color:"#245a85",display:"block",margin:"12px 0"}}>Open billing readiness workspace</Link>
         <a href="https://www.stedi.com/payers" target="_blank" rel="noreferrer" style={{color:"#245a85"}}>Clearinghouse payer network</a>
       </section>
     </div>
