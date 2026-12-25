@@ -29,4 +29,7 @@ Validation before promotion: lint zero warnings/errors, TypeScript,
 placeholders, 38 HTTP checks with stale live flags. Local graphical
 Chromium absent in the execution environment (installed wrapper has no
 underlying binary); optional local Playwright script provided for a browser
-with Chromium. Hosted UI verification to follow.
+with Chromium. Hosted desktop UI checks passed: all six claim scenarios
+(one acknowledged, five blocked), appointment check-in and completion,
+documentation checklist, payment discrepancy, appeal preparation and reset.
+The dedicated mobile browser test was not run.
