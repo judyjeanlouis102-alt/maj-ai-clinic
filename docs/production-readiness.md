@@ -31,3 +31,5 @@ Official vendor references:
 - https://www.stedi.com/healthcare
 - https://www.stedi.com/docs/healthcare
 - https://www.hhs.gov/hipaa/for-professionals/covered-entities/sample-business-associate-agreement-provisions/index.html
+
+After building with isolated placeholder keys and integration approvals disabled, run `npm run start -- --hostname 127.0.0.1 --port 4766` then `npm run test:smoke`. This smoke test checks public landing, protected UI redirects, unauthorized API access, CSRF and disabled webhook; it deliberately cannot target remote production. It is not a substitute for authenticated cross-tenant and vendor sandbox tests.

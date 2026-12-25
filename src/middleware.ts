@@ -16,7 +16,17 @@ export async function middleware(req: NextRequest) {
       : new NextResponse(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   if (api && !["GET", "HEAD"].includes(req.method)) {
     const origin = req.headers.get("origin");
-    if (origin !== req.nextUrl.origin) return deny("Same-origin request required.", 403);
+    // Next's internal URL may use a loopback/proxy hostname different from
+    // the browser-facing Host. Match the actual request host and scheme.
+    try {
+      const parsed = new URL(origin || "");
+      const host = req.headers.get("host");
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+      if (!host || parsed.host !== host || parsed.origin !== origin ||
+          (parsed.protocol !== "https:" && !(local && parsed.protocol === "http:"))) {
+        return deny("Same-origin request required.", 403);
+      }
+    } catch { return deny("Same-origin request required.", 403); }
   }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
