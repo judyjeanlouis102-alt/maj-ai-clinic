@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-eslint: {
-ignoreDuringBuilds: true,
-},
+  ...(process.env.MAJ_SELF_HOST_BUILD === "1" ? { output: "standalone" as const } : {}),
+
 };
 
 export default nextConfig;

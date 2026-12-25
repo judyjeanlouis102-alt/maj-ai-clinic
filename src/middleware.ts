@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { configuredServerSupabaseEndpoint } from "./lib/supabase-endpoint";
 
 const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance", "billing"]);
 const staffRoles = new Set(["admin", "clinic_admin", "clinician", "provider", "biller", "staff"]);
@@ -33,7 +34,9 @@ export async function middleware(req: NextRequest) {
   if (!url || !key) return deny("Authentication is not configured.", 503);
   let res = NextResponse.next({ request: req });
   try {
-    const supabase = createServerClient(url, key, {
+    const endpoint = configuredServerSupabaseEndpoint();
+    const supabase = createServerClient(endpoint.url, key, {
+      cookieOptions: { name: endpoint.cookieName },
       cookies: {
         getAll: () => req.cookies.getAll(),
         setAll: (cookies) => {
@@ -55,8 +58,8 @@ export async function middleware(req: NextRequest) {
         ["/api/appointment-email", "/api/telehealth-email", "/api/zoom/create-meeting"].includes(req.nextUrl.pathname)) {
       return deny("Scheduling and telehealth await verified clinic-scoped access and vendor configuration.", 503);
     }
-    if (api && !req.nextUrl.pathname.startsWith("/api/insurance/") &&
-        process.env.MAJ_CLINICAL_PROCESSING_APPROVED !== "true") {
+    if (api && (process.env.MAJ_DEPLOYMENT_MODE === "isolated-synthetic" ||
+        (!req.nextUrl.pathname.startsWith("/api/insurance/") && process.env.MAJ_CLINICAL_PROCESSING_APPROVED !== "true"))) {
       return deny("Clinical processing is disabled pending privacy, vendor and security approval. Do not enter patient information.", 503);
     }
     res.headers.set("Cache-Control", "private, no-store");

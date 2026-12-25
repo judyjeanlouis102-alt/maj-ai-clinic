@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import { configuredServerSupabaseEndpoint } from "@/lib/supabase-endpoint";
 import { UUID, validateProfessionalClaim, moneyCents, verifyEnrollment, submitProfessionalClaim, retrieveClaimStatus, retrieveRemittance, type ClinicBillingIdentity } from "@/lib/stedi-billing";
 import { evaluateClaim, assessPayment, prepareAppeal, type ClaimEvidence, type RulePack, type PaymentEvidence, type DenialEvidence } from "@/lib/payer-rules";
 import { claimFingerprint, toRuleClaim, validateWithStedi, paymentFromRecordedEra, verifyPayerDirectory } from "@/lib/payer-rules-server";
@@ -19,7 +20,7 @@ async function context(clinicId:unknown) {
   const session = await createSupabaseServerClient();
   const {data:{user},error:authError} = await session.auth.getUser();
   if (authError || !user || !["admin","clinic_admin","biller"].includes(user.app_metadata?.role)) return {error:fail("Authorized billing staff required.",403)};
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const db = createClient(configuredServerSupabaseEndpoint().url,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
   // Membership is exact and independently verified, never derived from input alone.
   const {data:member,error:memberError}=await db.from("maj_billing_members").select("role").eq("clinic_id",clinicId).eq("user_id",user.id).eq("active",true).maybeSingle();
   if(memberError || !member) return {error:fail("Clinic membership is not authorized.",403)};

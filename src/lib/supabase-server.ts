@@ -1,12 +1,14 @@
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { configuredServerSupabaseEndpoint } from "./supabase-endpoint";
 
 export async function createSupabaseServerClient() {
   const store = await cookies();
+  const endpoint = configuredServerSupabaseEndpoint();
   return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    endpoint.url,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: {
+    { cookieOptions: { name: endpoint.cookieName }, cookies: {
       getAll: () => store.getAll(),
       setAll: (values) => {
         try {

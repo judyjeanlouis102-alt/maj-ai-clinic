@@ -433,7 +433,7 @@ blockers.push(`${payerRule.name}: weak ${focus}`);
 
 const completeness = Math.round((scoreEarned / totalScore) * 100);
 
-let baseDenial = 100 - completeness;
+const baseDenial = 100 - completeness;
 let payerAdjustedDenial = Math.round(baseDenial * payerRule.strictness);
 payerAdjustedDenial = clamp(payerAdjustedDenial, 10, 95);
 let approvalProbability = clamp(100 - payerAdjustedDenial, 5, 90);

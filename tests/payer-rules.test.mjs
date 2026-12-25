@@ -27,3 +27,9 @@ test("recorded ERA reference and reported payment must match exactly; no bank pr
 test("unknown same-day history and remaining other services require review",()=>{const s=demoScenario();s.evidence.sameDayHistoryVerified=false;assert.ok(has(run(s),"same-day-history","review"));s.evidence.sameDayHistoryVerified=true;s.evidence.otherSameDayServicesPresent=true;assert.ok(has(run(s),"same-day-history","review"));});
 import {verifyPayerDirectory} from "../src/lib/payer-rules-server.ts";
 test("exact Stedi payer ID and supported medical professional transaction verified",async()=>{const call=async(url)=>{assert.equal(url,"https://payers.us.stedi.com/2024-04-01/payer/ABCDE");return Response.json({payer:{stediId:"ABCDE",coverageTypes:["medical"],transactionSupport:{professionalClaimSubmission:"ENROLLMENT_REQUIRED"}}});};assert.equal((await verifyPayerDirectory("fake","ABCDE",call)).verified,true);assert.equal((await verifyPayerDirectory("fake","00001",call)).verified,false);assert.equal((await verifyPayerDirectory("fake","ABCDE",async()=>Response.json({payer:{stediId:"FGHIJ",coverageTypes:["medical"],transactionSupport:{professionalClaimSubmission:"SUPPORTED"}}}))).verified,false);});
+test("rule mapping rejects malformed codes, modifiers, diagnoses and authorization instead of inventing defaults",()=>{
+ const base=()=>({payer:{id:"ABCDE"},encounter:{primaryDiagnosisCode:"I10"},serviceLines:[{procedureCode:{code:"99213",modifiers:["25"]},diagnosisCodes:["I10"],datesOfService:{start:"2026-12-15"},lineItemChargeAmount:"100.01",units:"1"}]});
+ for(const mutate of [p=>p.serviceLines=[null],p=>p.serviceLines[0].diagnosisCodes=[1],p=>p.serviceLines[0].procedureCode.modifiers="25",p=>p.serviceLines[0].procedureCode.code=99213,p=>p.serviceLines[0].priorAuthorizations=[{priorAuthorizationNumber:55}]]){
+  const p=base();mutate(p);assert.throws(()=>toRuleClaim(p));
+ }
+});

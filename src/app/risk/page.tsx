@@ -84,6 +84,42 @@ const cptOptionsByCategory: Record<string, string[]> = {
   Other: ["70553"],
 };
 
+type ChecklistItem = { requirement?: string; evidenceFound?: string; recommendation?: string; sourceName?: string; sourceUrl?: string; lastVerified?: string; evidenceNeeded?: string; status?: string };
+type AuditResult = {
+  error?: string; submissionStatus?: string; summary?: string; riskLevel?: string; foundPolicy?: boolean;
+  checklist?: ChecklistItem[]; criticalBlockers?: string[]; recommendedFixes?: string[];
+  priorAuthorization?: {authorizationNumber?:string; status?:string; payerMatch?:string; cptMatch?:string; validDates?:string; unitsApproved?:string; notes?:string};
+  submissionReadiness?: {score?:number; status?:string; summary?:string};
+  revenueImpact?: {estimatedAllowedAmount?:number; revenueAtRisk?:number; note?:string};
+  medicalNecessityPackage?: {preAuthorizationLetter?:string; providerAddendum?:string; appealMedicalNecessityLetter?:string};
+  generatedClaim?: {patientInfo?:{name?:string;dob?:string;memberId?:string;mrn?:string};providerInfo?:{providerName?:string;facility?:string;npi?:string;taxId?:string};cptCodes?:string;icdCodes?:string;medicalNecessity?:string;assessment?:string;plan?:string;submissionNote?:string};
+  payerName?:string;
+};
+const record = (x: unknown): Record<string, unknown> => x && typeof x==="object" && !Array.isArray(x) ? x as Record<string,unknown> : {};
+const fields = <K extends string>(x: unknown, keys: readonly K[]): Partial<Record<K,string>> => {
+  const r=record(x); const out: Partial<Record<K,string>>={};
+  for(const k of keys) if(typeof r[k]==="string") out[k]=r[k] as string;
+  return out;
+};
+const textList=(x:unknown)=>Array.isArray(x)?x.filter((v:unknown):v is string=>typeof v==="string"):[];
+function readAudit(raw:unknown):AuditResult {
+  const r=record(raw), ready=record(r.submissionReadiness), revenue=record(r.revenueImpact), claim=record(r.generatedClaim);
+  const number=(x:unknown)=>typeof x==="number"&&Number.isFinite(x)?x:undefined;
+  const checklist=Array.isArray(r.checklist)?(r.checklist as unknown[]).map(x=>{
+    const item=fields(x,["requirement","evidenceFound","recommendation","sourceName","sourceUrl","lastVerified","evidenceNeeded","status"] as const);
+    if(item.sourceUrl&&!item.sourceUrl.startsWith("https://")) delete item.sourceUrl;
+    return item;
+  }):[];
+  return {...fields(r,["error","submissionStatus","summary","riskLevel","payerName"] as const),
+    foundPolicy:r.foundPolicy===true,checklist,criticalBlockers:textList(r.criticalBlockers),recommendedFixes:textList(r.recommendedFixes),
+    priorAuthorization:r.priorAuthorization?fields(r.priorAuthorization,["authorizationNumber","status","payerMatch","cptMatch","validDates","unitsApproved","notes"] as const):undefined,
+    submissionReadiness:r.submissionReadiness?{...fields(ready,["status","summary"] as const),score:number(ready.score)}:undefined,
+    revenueImpact:r.revenueImpact?{...fields(revenue,["note"] as const),estimatedAllowedAmount:number(revenue.estimatedAllowedAmount),revenueAtRisk:number(revenue.revenueAtRisk)}:undefined,
+    medicalNecessityPackage:r.medicalNecessityPackage?fields(r.medicalNecessityPackage,["preAuthorizationLetter","providerAddendum","appealMedicalNecessityLetter"] as const):undefined,
+    generatedClaim:r.generatedClaim?{...fields(claim,["cptCodes","icdCodes","medicalNecessity","assessment","plan","submissionNote"] as const),patientInfo:fields(claim.patientInfo,["name","dob","memberId","mrn"] as const),providerInfo:fields(claim.providerInfo,["providerName","facility","npi","taxId"] as const)}:undefined
+  };
+}
+
 export default function RiskPage() {
   const [payerName, setPayerName] = useState("");
   const [planType, setPlanType] = useState("");
@@ -92,7 +128,7 @@ export default function RiskPage() {
   const [diagnosis, setDiagnosis] = useState("");
   const [patientNote, setPatientNote] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<AuditResult | null>(null);
 
   useEffect(() => {
     try { localStorage.removeItem("maj_prior_auth_from_scribe"); } catch {}
@@ -126,8 +162,9 @@ export default function RiskPage() {
         }),
       });
 
-      const data = await res.json();
-      setResult(data);
+      const data: unknown = await res.json();
+      const audit = readAudit(data);
+      setResult(!res.ok ? {error: audit.error || "Audit unavailable.", submissionStatus:"BLOCKED"} : audit);
     } catch {
       setResult({ error: "Audit failed. Check backend route." });
     } finally {
@@ -277,7 +314,8 @@ export default function RiskPage() {
           benefits before submission.
         </div>
 
-        {result && (
+        {result?.error && <p role="alert" style={styles.disclaimerBox}>{result.error}</p>}
+        {result && !result.error && (
           <section style={styles.results}>
             <div style={styles.resultHeader}>
               <div>
@@ -299,7 +337,7 @@ export default function RiskPage() {
             <p style={styles.summary}>{result.summary}</p>
 
             <div style={styles.checklist}>
-              {(result.checklist || []).map((item: any, index: number) => (
+              {(result.checklist || []).map((item, index: number) => (
                 <div key={index} style={styles.checkItem}>
                   <div>
                     <strong>{item.requirement}</strong>
@@ -489,12 +527,12 @@ SUBMISSION NOTE
 ${result.generatedClaim.submissionNote || "Not documented"}
 
 PROVIDER ATTESTATION
-I certify that the above documentation reflects the clinical information available in the submitted note and is intended for pre-submission documentation readiness review.
+Unsigned draft. The provider must independently verify all documentation and sign through an authorized workflow.
 
-Provider Signature: ${result.generatedClaim.providerSignatureBlock?.signature || result.generatedClaim.providerInfo?.providerName || "Not documented"}
-Provider Name: ${result.generatedClaim.providerSignatureBlock?.providerName || result.generatedClaim.providerInfo?.providerName || "Not documented"}
-NPI: ${result.generatedClaim.providerSignatureBlock?.npi || result.generatedClaim.providerInfo?.npi || "Not documented"}
-Date: ${result.generatedClaim.providerSignatureBlock?.date || new Date().toLocaleDateString()}`}
+Provider Signature: Not signed
+Provider Name: ${result.generatedClaim.providerInfo?.providerName || "Not documented"}
+NPI: ${result.generatedClaim.providerInfo?.npi || "Not documented"}
+Signature date: Not signed`}
                 </pre>
               </section>
             )}

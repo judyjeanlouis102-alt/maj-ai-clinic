@@ -39,9 +39,9 @@ Join Telehealth Visit
 });
 
 return NextResponse.json({ success: true });
-} catch (error: any) {
+} catch {
 return NextResponse.json(
-{ error: error.message || "Telehealth email failed" },
+{ error: "Telehealth email failed" },
 { status: 500 }
 );
 }

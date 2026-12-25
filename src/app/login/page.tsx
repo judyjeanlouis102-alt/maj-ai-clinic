@@ -5,6 +5,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
+const syntheticOnly = process.env.NEXT_PUBLIC_MAJ_SYNTHETIC_ONLY === "1";
 const supabase = createBrowserClient(
 process.env.NEXT_PUBLIC_SUPABASE_URL!,
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -25,7 +26,7 @@ setLoading(true);
 setMessage("");
 
 try {
-if (mode === "login") {
+if (mode === "login" || syntheticOnly) {
 const { data, error } = await supabase.auth.signInWithPassword({
 email,
 password,
@@ -106,13 +107,13 @@ onClick={() => setMode("login")}
 Login
 </button>
 
-<button
+{!syntheticOnly && <button
 type="button"
 style={mode === "signup" ? styles.activeTab : styles.tab}
 onClick={() => setMode("signup")}
 >
 Sign Up
-</button>
+</button>}
 </div>
 
 <label style={styles.label}>Email</label>
@@ -149,7 +150,7 @@ disabled={loading}
 </button>
 
 <p style={styles.note}>
-Use your clinic or billing company email to access the platform.
+{syntheticOnly ? "Use an administrator-provisioned synthetic test account only." : "Use your clinic or billing company email to access the platform."}
 </p>
 </div>
 </section>

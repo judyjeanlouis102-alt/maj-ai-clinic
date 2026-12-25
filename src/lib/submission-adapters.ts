@@ -8,7 +8,7 @@ externalId: string;
 status: "QUEUED" | "SUBMITTED" | "NEEDS_REVIEW" | "BLOCKED" | "ERROR";
 message: string;
 submittedAt?: string;
-rawResponse?: any;
+rawResponse?: unknown;
 };
 
 export type SubmissionStatusResult = {
@@ -25,7 +25,7 @@ status:
 | "UNKNOWN";
 message: string;
 checkedAt: string;
-rawResponse?: any;
+rawResponse?: unknown;
 };
 
 export interface SubmissionAdapter {

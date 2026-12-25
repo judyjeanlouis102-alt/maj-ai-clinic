@@ -1,0 +1,63 @@
+# Overlay for verified Supabase Docker commit, with Compose v2.24.4+.
+# First compose file must be the upstream docker-compose.yml.
+# A synthetic-only, SSM-tunnel rehearsal; not a public clinical deployment.
+services:
+  api-gw:
+    ports: !override
+      - "127.0.0.1:8000:8000/tcp"
+  supavisor:
+    ports: !reset []
+  auth:
+    environment:
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_JWT_EXP: "900"
+  majclinic:
+    build:
+      context: ${MAJ_APP_DIR:?absolute repository checkout required}
+      dockerfile: deploy/aws/Dockerfile
+      args:
+        NODE_IMAGE: ${MAJ_NODE_IMAGE:?verified image digest required}
+        NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:8000
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY:?generated public key required}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      api-gw:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000/tcp"
+    environment:
+      MAJ_DEPLOYMENT_MODE: isolated-synthetic
+      MAJ_SUPABASE_INTERNAL_URL: http://api-gw:8000
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:8000
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY:?generated public key required}
+      MAJ_CLINICAL_PROCESSING_APPROVED: "false"
+      MAJ_BILLING_LIVE_APPROVED: "false"
+      MAJ_STEDI_ELIGIBILITY_LIVE_APPROVED: "false"
+      MAJ_STEDI_VALIDATION_APPROVED: "false"
+      MAJ_STEDI_TEST_APPROVED: "false"
+      MAJ_SCHEDULING_APPROVED: "false"
+      MAJ_AIRTABLE_SYNC_APPROVED: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /app/.next/cache:rw,noexec,nosuid,size=128m,uid=1000,gid=1000
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s

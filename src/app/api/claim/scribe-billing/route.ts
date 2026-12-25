@@ -18,7 +18,9 @@ codes: BillingCode[];
 notes: string;
 };
 
-function toPlainText(value: any, indent = 0): string {
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+function toPlainText(value: unknown, indent = 0): string {
 const pad = " ".repeat(indent);
 
 if (value == null) return "";
@@ -221,28 +223,27 @@ notes:
 };
 }
 
-function normalizeBillingSummary(raw: any, transcript: string): BillingSummaryShape {
-if (!raw || typeof raw !== "object") {
+function normalizeBillingSummary(raw: unknown, transcript: string): BillingSummaryShape {
+if (!isRecord(raw)) {
 return detectFallbackBilling(transcript);
 }
 
-const codesRaw = Array.isArray(raw.codes) ? raw.codes : [];
+const codesRaw: unknown[] = Array.isArray(raw.codes) ? raw.codes : [];
 const codes: BillingCode[] = codesRaw
-.map((item: any) => ({
+.filter(isRecord)
+.map(item => ({
 type: String(item?.type || "").trim() || "Item",
 code: String(item?.code || "").trim() || "-",
 description: String(item?.description || "").trim() || "Auto-generated",
 units:
-item?.units === undefined || item?.units === null || item?.units === ""
-? ""
-: item.units,
+typeof item.units === "string" || typeof item.units === "number" ? item.units : "",
 confidence:
 typeof item?.confidence === "number"
 ? Math.max(0, Math.min(1, item.confidence))
 : 0.75,
 risk: String(item?.risk || "REVIEW").trim().toUpperCase(),
 }))
-.filter((item: any) => item.code && item.code !== "-");
+.filter(item => item.code && item.code !== "-");
 
 return {
 codes: codes.length ? codes : detectFallbackBilling(transcript).codes,
@@ -337,13 +338,14 @@ content: prompt,
 
 const raw = completion.choices[0]?.message?.content || "{}";
 
-let parsed: any;
+let parsed: unknown;
 try {
 parsed = JSON.parse(raw);
 } catch {
 return NextResponse.json(fallbackResponse(transcript, patientName, payer));
 }
 
+if (!isRecord(parsed)) return NextResponse.json(fallbackResponse(transcript, patientName, payer));
 const normalizedBilling = normalizeBillingSummary(parsed.billingSummary, transcript);
 
 return NextResponse.json({
@@ -356,8 +358,8 @@ claimDraft:
 parsed.claimDraft ||
 fallbackResponse(transcript, patientName, payer).claimDraft,
 });
-} catch (error) {
-console.error("SCRIBE BILLING ERROR:", error);
+} catch {
+console.error("Scribe billing failed.");
 
 return NextResponse.json(
 { error: "Failed to process transcript." },

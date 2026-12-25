@@ -1,13 +1,16 @@
 import { AzureOpenAI } from "openai";
 import { getSpecialtyPrompt } from "./claim-intelligence";
 
-export async function generateAutomatedAppeal(claimData: any) {
+import type { ClaimRecord } from "./claim-intake";
+type AppealInput = {name: unknown; diagnosis: unknown; cptCode: unknown; denialReason?: unknown; validation?: unknown; payerRules?: unknown; documentationIntelligence?: unknown};
+const documented = (x: unknown): string => typeof x === "string" && x.trim() ? x.trim() : "Not documented";
+export async function generateAutomatedAppeal(claimData: AppealInput) {
   try {
     const apiKey = process.env.AZURE_OPENAI_API_KEY || process.env.AZURE_OPENAI_KEY;
     if (!apiKey || !process.env.AZURE_OPENAI_ENDPOINT) throw new Error("Appeal AI is not configured.");
     const client = new AzureOpenAI({ apiKey, endpoint: process.env.AZURE_OPENAI_ENDPOINT,
       deployment: process.env.AZURE_OPENAI_DEPLOYMENT || "gpt-4o", apiVersion: "2024-05-01-preview" });
-    const specialtyContext = await getSpecialtyPrompt(claimData.cptCode);
+    const specialtyContext = await getSpecialtyPrompt(documented(claimData.cptCode));
 
     const response = await client.chat.completions.create({
       model: "gpt-4o",
@@ -20,7 +23,7 @@ export async function generateAutomatedAppeal(claimData: any) {
         },
         {
           role: "user",
-          content: `Patient: ${claimData.name}. Diagnosis: ${claimData.diagnosis}. CPT: ${claimData.cptCode}. Denial reason: ${claimData.denialReason || "Not documented"}.`
+          content: `Patient: ${documented(claimData.name)}. Diagnosis: ${documented(claimData.diagnosis)}. CPT: ${documented(claimData.cptCode)}. Denial reason: ${documented(claimData.denialReason)}.`
         },
       ],
     });
@@ -32,10 +35,10 @@ export async function generateAutomatedAppeal(claimData: any) {
   }
 }
 export async function buildDenialRecovery(
-claimRecord: any,
-validation?: any,
-payerRules?: any,
-documentationIntelligence?: any
+claimRecord: ClaimRecord,
+validation?: unknown,
+payerRules?: unknown,
+documentationIntelligence?: unknown
 ) {
 return generateAutomatedAppeal({
 name: claimRecord.patient?.fullName,

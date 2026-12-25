@@ -32,8 +32,8 @@ const dos = clean(claim.encounter.dateOfService);
 
 return [
 `Medical Necessity Statement:`,
-`The service(s) billed on ${dos} were clinically indicated based on the patient's documented condition(s) (${diagnosis}).`,
-`The record supports the need for ${procedures} as part of evaluation, management, monitoring, or treatment planning.`,
+`For clinician review only: reported service date ${dos}; reported diagnosis or condition: ${diagnosis}.`,
+`Reported services: ${procedures}. Clinical indication is not established by code or narrative extraction alone.`,
 `Final provider review should confirm that the clinical note, assessment, and plan fully support the billed service level and medical necessity.`,
 ].join("\n");
 }
@@ -58,12 +58,12 @@ parts.push("The claim appears structurally complete based on current validation 
 }
 
 if (!claim.documentation.medicalNecessityPresent) {
-parts.push("Medical necessity language was strengthened because it was weak or missing.");
+parts.push("Medical necessity evidence is missing or unverified; obtain the signed clinical documentation.");
 }
 
 if (payerRules.issues.length > 0) {
 parts.push(
-`Payer-specific review added ${payerRules.issues.length} payer-focused recommendation(s) for ${payerRules.payerKey}.`
+`Payer review recorded ${payerRules.issues.length} unresolved item(s); plan status: ${payerRules.payerKey}.`
 );
 }
 
@@ -133,7 +133,7 @@ claim.procedureCodes.length > 0
 ? claim.procedureCodes
 .map(
 (p) =>
-`- Code: ${p.code} | Units: ${p.units || 1} | Modifiers: ${
+`- Code: ${p.code} | Units: ${p.units || "Not provided"} | Modifiers: ${
 p.modifiers?.join(", ") || "None"
 } | Description: ${p.description || "Not provided"}`
 )
