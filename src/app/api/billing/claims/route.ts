@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { UUID, validateProfessionalClaim, moneyCents, verifyEnrollment, submitProfessionalClaim, retrieveClaimStatus, retrieveRemittance, type ClinicBillingIdentity } from "@/lib/stedi-billing";
 import { evaluateClaim, assessPayment, prepareAppeal, type ClaimEvidence, type RulePack, type PaymentEvidence, type DenialEvidence } from "@/lib/payer-rules";
 import { claimFingerprint, toRuleClaim, validateWithStedi, paymentFromRecordedEra, verifyPayerDirectory } from "@/lib/payer-rules-server";
+import { buildEligibilityRequest, getEligibilityPayer, requestLiveEligibility, reviewedEligibilityMatches, type EligibilityCandidate } from "@/lib/stedi-eligibility-live";
 export const runtime = "nodejs";
 const fail = (error: string, status = 400) => NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 const success = (data: unknown, status=200) => NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -88,7 +89,46 @@ export async function POST(req:Request) {
     const preflight=async()=>{
       const {evidence,pack}=await loadRules();
       validateProfessionalClaim(claim.payload,ctx.identity);
-      return evaluateClaim(toRuleClaim(claim.payload),evidence,pack,today(),"reviewed");
+      const normalized=toRuleClaim(claim.payload);
+      // Require an actual immutable 271 candidate tied to the exact persisted claim
+      // and independently verified plan identity. Neither the 271 nor this check
+      // establishes exact contract, authorization, medical necessity or payment.
+      const dates=[...new Set(normalized.lines.map(l=>l.date))];
+      if(dates.length!==1)return evaluateClaim(normalized,null,pack,today(),"reviewed");
+      const {data:check,error}=await db.from("maj_billing_eligibility_checks").select("candidate")
+        .eq("clinic_id",clinicId).eq("claim_id",claim.id).eq("payload_digest",claimFingerprint(claim.payload)).eq("service_date",dates[0]).eq("state","RECORDED").maybeSingle();
+      const matches=!error&&check&&evidence&&reviewedEligibilityMatches(check.candidate as EligibilityCandidate,evidence.eligibilityReference,evidence.verifiedPlanName,dates[0]);
+      return evaluateClaim(normalized,matches?evidence:null,pack,today(),"reviewed");
+    };
+    if(action==="eligibility"){
+      if(process.env.MAJ_STEDI_ELIGIBILITY_LIVE_APPROVED!=="true")return fail("Real 270/271 eligibility is not authorized.",503);
+      if(!["clinic_admin","biller"].includes(role)||input.confirmEligibility!==true||claim.state!=="DRAFT")return fail("Explicit authorization for this actual draft and eligibility transaction is required.",403);
+      validateProfessionalClaim(claim.payload,identity);
+      const expected=buildEligibilityRequest(claim.payload,identity.npi,today());
+      const digest=claimFingerprint(claim.payload);
+      const selector=()=>db.from("maj_billing_eligibility_checks").select("id,state,candidate").eq("clinic_id",clinicId).eq("claim_id",claim.id).eq("payload_digest",digest).eq("service_date",expected.serviceDate);
+      const {data:existing,error:lookup}=await selector().maybeSingle();
+      if(lookup)return fail("Eligibility ledger unavailable; no request sent.",503);
+      if(existing)return existing.state==="RECORDED"?success({candidate:existing.candidate,cached:true,notice:"Existing evidence only; not current eligibility or payment guarantee."}):fail("Prior request unresolved. Reconcile clearinghouse before attempting another transaction.",409);
+      const payer=await getEligibilityPayer(key,expected.request.payerId);
+      if(payer.enrollmentRequired){
+        const enrolled=await verifyEnrollment(key,identity,expected.request.payerId,"eligibilityCheck");
+        if(!enrolled.verified)return fail("Eligibility enrollment not verified. No payer request sent.",409);
+      }
+      await audit("ELIGIBILITY_REQUEST_AUTHORIZED",claim.id);
+      // Unique atomic reservation prevents replay, duplicate spend, and ambiguous retry.
+      const {data:reserved,error:reserveError}=await db.from("maj_billing_eligibility_checks").insert({clinic_id:clinicId,claim_id:claim.id,payload_digest:digest,service_date:expected.serviceDate,state:"REQUESTING",requested_by:userId}).select("id").single();
+      if(reserveError||!reserved)return fail("Check already reserved or ledger unavailable; no request sent.",409);
+      try{
+        const candidate=await requestLiveEligibility(key,expected,payer);
+        const {data:recorded,error}=await db.from("maj_billing_eligibility_checks").update({candidate,state:"RECORDED",recorded_at:new Date().toISOString()}).eq("id",reserved.id).eq("clinic_id",clinicId).eq("claim_id",claim.id).eq("state","REQUESTING").select("id").maybeSingle();
+        if(error||!recorded)throw new Error("Eligibility persistence not confirmed.");
+        await audit("ELIGIBILITY_RESPONSE_RECORDED",claim.id);
+        return success({candidate,cached:false,notice:"Payer response is not plan identity, service coverage, authorization or payment guarantee."});
+      }catch{
+        await db.from("maj_billing_eligibility_checks").update({state:"UNKNOWN"}).eq("id",reserved.id).eq("clinic_id",clinicId).eq("claim_id",claim.id).eq("state","REQUESTING");
+        return fail("Eligibility outcome requires clearinghouse reconciliation. No automatic retry.",502);
+      }
     };
     if(action==="preflight"){
       const result=await preflight();

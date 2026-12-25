@@ -22,7 +22,7 @@ export type LineEvidence = {
 export type ClaimEvidence = {
  mode: "synthetic" | "reviewed"; scope: Scope; directoryPayerId: string; eligibilityPayerId: string;
  exactPlanVerified: boolean; activeCoverage: boolean; coverageFrom: string; coverageThrough: string;
- checkedOn: string; validThrough: string; reference: string; lines: LineEvidence[]; sameDayHistoryVerified: boolean; otherSameDayServicesPresent: boolean;
+ checkedOn: string; validThrough: string; reference: string; eligibilityReference?: string; verifiedPlanName?: string; lines: LineEvidence[]; sameDayHistoryVerified: boolean; otherSameDayServicesPresent: boolean;
 };
 export type PaymentEvidence = { mode: "synthetic" | "reviewed"; exactClaimMatched: boolean; finalAdjudication: boolean; expectedPayerCents: number; actualPayerCents: number; contractReference: string; remittanceReference: string; bankVerified: boolean; hasUnresolvedAdjustments: boolean };
 export type DenialEvidence = { mode: "synthetic" | "reviewed"; exactClaimMatched: boolean; denialCode: string; reason: string; noticeReceived: string; sourceReference: string; appealable: boolean; evidenceReferences: string[] };
