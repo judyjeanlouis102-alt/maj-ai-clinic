@@ -166,3 +166,23 @@ export function prepareAppeal(e:DenialEvidence|null,pack:RulePack|null,scope:Sco
  const draft=["DRAFT — PROFESSIONAL REVIEW REQUIRED; DO NOT SEND","To: [verified payer appeals address or portal]","Re: [verified claim reference and member identifiers via secure workflow]","Denial: "+e.denialCode+" — "+e.reason,"Notice received: "+e.noticeReceived,"Ordinary deadline: "+(deadline??"[verify applicable deadline]"),"Request: [identify precise decision and appropriate remedy]","Clinical/contractual basis: [reviewer inserts documented facts and exact policy; no unverified assertions]","Supporting documents: "+(e.evidenceReferences.filter(str).join("; ")||"[obtain evidence]"),"Authorized representative: [reviewer verifies authority and signs]"].join("\n");
  return {status:deadline&&deadline>=today&&e.evidenceReferences.length?"DRAFT_FOR_REVIEW":"REVIEW_REQUIRED",deadline,draft,note:"No appeal has been submitted. Verify exceptions, recipient, authority, and all facts."};
 }
+
+// Compatibility for older narrative intake screens. They do not have verified
+// plan, service-date, or licensed policy evidence and must never infer coverage.
+// Real, scoped evaluation is exclusively evaluateClaim(..., "reviewed").
+export type PayerRuleResult = {
+  payerKey: string;
+  issues: {severity: "BLOCKER" | "WARNING"; title: string; message: string}[];
+  notes: string[];
+};
+export function evaluatePayerRules(_legacyClaim: unknown): PayerRuleResult {
+  return {
+    payerKey: "UNVERIFIED_PLAN",
+    issues: [{
+      severity:"BLOCKER",
+      title:"Reviewed exact payer/plan evidence required",
+      message:"Narrative intake cannot establish payer identity, coding or medical necessity. Use the guarded billing workspace with verified evidence."
+    }],
+    notes:["No payer-specific policy was evaluated. No submission or reimbursement determination is authorized."]
+  };
+}

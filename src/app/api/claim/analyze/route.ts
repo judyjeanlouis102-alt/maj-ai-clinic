@@ -63,12 +63,12 @@ medicalNecessityStatement:
 documentationIntelligence.medicalNecessityStatement,
 });
 } catch (error: any) {
-console.error("CLAIM ANALYZE ERROR:", error);
+console.error("Claim analysis failed.");
 
 return NextResponse.json(
 {
 error: "Internal server error",
-details: error?.message || "Unknown",
+
 },
 { status: 500 }
 );

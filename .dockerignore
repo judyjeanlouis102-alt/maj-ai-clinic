@@ -1,0 +1,25 @@
+.git
+.next
+node_modules
+coverage
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.backup
+**/*.dump
+**/*.sql.gz
+**/backups
+**/private
+**/node_modules
+**/migration-secrets*
+npm-debug.log*
+# SQL is never needed in application image. Keep dumps out even if misnamed.
+**/*.sql
+**/*.tar
+**/*.tar.gz
+**/*.zip
+**/migration-secrets*
+**/__pycache__

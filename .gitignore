@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Never commit migration secrets, data exports or local deployment state
+**/migration-secrets*
+**/*.backup
+**/*.dump
+**/*.sql.gz
+**/backups/
+**/private/
+**/node_modules/
+**/roles.sql
+**/schema.sql
+**/data.sql
+**/__pycache__/

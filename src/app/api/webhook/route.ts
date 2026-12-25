@@ -4,7 +4,7 @@ import { timingSafeEqual } from "node:crypto";
 export async function POST(req: Request) {
   const expected = process.env.MAJ_AIRTABLE_WEBHOOK_SECRET;
   const supplied = req.headers.get("authorization");
-  if (!expected || process.env.MAJ_CLINICAL_PROCESSING_APPROVED !== "true" ||
+  if (process.env.MAJ_DEPLOYMENT_MODE === "isolated-synthetic" || !expected || process.env.MAJ_CLINICAL_PROCESSING_APPROVED !== "true" ||
       process.env.MAJ_AIRTABLE_SYNC_APPROVED !== "true") {
     return NextResponse.json({ error: "Airtable integration is not enabled." }, { status: 503 });
   }

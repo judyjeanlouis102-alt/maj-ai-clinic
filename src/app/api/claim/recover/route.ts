@@ -43,12 +43,12 @@ payerRules,
 denialRecovery,
 });
 } catch (error: any) {
-console.error("CLAIM RECOVERY ERROR:", error);
+console.error("Claim recovery failed.");
 
 return NextResponse.json(
 {
 error: "Failed to build denial recovery output.",
-details: error?.message || "Unknown",
+
 },
 { status: 500 }
 );
