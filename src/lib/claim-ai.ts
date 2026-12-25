@@ -1,17 +1,15 @@
 import OpenAI from "openai";
 import { buildKnowledgeBrain } from "@/lib/knowledge";
-const client = new OpenAI({
-apiKey: process.env.OPENAI_API_KEY!,
-});
-
 export async function analyzeClaim(input: string) {
+if (!process.env.OPENAI_API_KEY) throw new Error("AI service not configured.");
+const client = new OpenAI({apiKey:process.env.OPENAI_API_KEY});
 const prompt = `
 You are MAJ AI Clinic Claim Recovery Brain.
 
 You are a senior U.S. medical billing auditor, certified professional coder, denial-management specialist, medical-necessity reviewer, and payer appeal writer.
 
 Your job is NOT to summarize.
-Your job is to DETECT, DECIDE, FIX, and generate a submission-ready corrected claim with a strong appeal letter.
+Your job is to DETECT, DECIDE, FIX, and generate a draft for licensed/certified reviewer verification with a strong appeal letter.
 
 You must think like:
 - Medicare reviewer
@@ -52,7 +50,7 @@ For each CPT include:
 - decision
 - corrected CPT if applicable
 - reason
-- approval probability
+- documentation gaps (do not predict payer approval)
 - supporting documentation
 - missing documentation
 - exact corrected wording
@@ -124,7 +122,7 @@ Return exactly this structure:
 "action": "KEEP | DOWNGRADE | CHANGE | REMOVE | ADD",
 "why": "string",
 "corrected": "string",
-"approvalProbability": 0,
+"approvalProbability": null,
 "supportingDocumentation": ["string"],
 "missingDocumentation": ["string"]
 }
@@ -141,7 +139,7 @@ Return exactly this structure:
 "riskLevel": "LOW | MODERATE | HIGH",
 "remainingWeaknesses": ["string"],
 "mustFixBeforeSubmission": ["string"],
-"safeToSubmit": true
+"safeToSubmit": false
 }
 }
 
@@ -177,7 +175,10 @@ if (!content) {
 throw new Error("No AI response");
 }
 
-return JSON.parse(content);
+const result = JSON.parse(content);
+if (Array.isArray(result.decisionMatrix)) for (const item of result.decisionMatrix) { if (item && typeof item === "object") item.approvalProbability = null; }
+result.denialRiskCheck = {...result.denialRiskCheck, safeToSubmit: false};
+return result;
 }
 export async function runClaimAutomation(input: string, payer?: string) {
 const fullInput = payer

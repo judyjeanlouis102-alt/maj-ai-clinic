@@ -59,19 +59,19 @@ nextAction = "Resolve blockers before submission.";
 assignedQueue = "draft";
 } else if (hasWarnings) {
 status = "NEEDS_REVIEW";
-nextAction = "Human review recommended before submission.";
+nextAction = "Human review required before submission.";
 assignedQueue = "review";
 } else {
-status = "READY_TO_SUBMIT";
-nextAction = "Queue the claim for submission.";
-assignedQueue = "submission";
+status = "NEEDS_REVIEW";
+nextAction = "Verify coding, payer requirements, enrollment and provider approval before real submission.";
+assignedQueue = "review";
 }
 
 const timeline: WorkflowEvent[] = [
 {
 timestamp: nowIso(),
 type: "INTAKE_CAPTURED",
-message: `Claim intake captured for ${claim.patient.fullName || "unknown patient"}.`,
+message: `Claim intake captured.`,
 },
 {
 timestamp: nowIso(),
@@ -106,62 +106,7 @@ timeline,
 }
 
 export function buildSubmissionDecision(workflow: WorkflowDecision) {
-if (workflow.status === "BLOCKED") {
-return {
-ok: false,
-status: "BLOCKED",
-message: "Submission blocked. Resolve blockers before sending the claim.",
-workflowId: workflow.workflowId,
-trackingId: workflow.trackingId,
-timeline: [
-...workflow.timeline,
-{
-timestamp: nowIso(),
-type: "SUBMISSION_BLOCKED",
-message: "Claim was not submitted because blockers remain unresolved.",
-},
-],
-};
-}
-
-if (workflow.status === "NEEDS_REVIEW") {
-return {
-ok: true,
-status: "NEEDS_REVIEW",
-message: "Claim routed to review queue before simulated submission.",
-workflowId: workflow.workflowId,
-trackingId: workflow.trackingId,
-submittedAt: nowIso(),
-timeline: [
-...workflow.timeline,
-{
-timestamp: nowIso(),
-type: "QUEUED_FOR_REVIEW",
-message: "Claim queued for manual or supervisory review.",
-},
-],
-};
-}
-
-return {
-ok: true,
-status: "SUBMITTED",
-message: "Claim submitted to simulated payer workflow.",
-workflowId: workflow.workflowId,
-trackingId: workflow.trackingId,
-submittedAt: nowIso(),
-timeline: [
-...workflow.timeline,
-{
-timestamp: nowIso(),
-type: "QUEUED_FOR_SUBMISSION",
-message: "Claim queued for submission.",
-},
-{
-timestamp: nowIso(),
-type: "SUBMITTED",
-message: "Claim submitted to simulated payer workflow.",
-},
-],
-};
+return {ok: false, status: workflow.status === "BLOCKED" ? "BLOCKED" : "NEEDS_REVIEW",
+message: "No transmission performed. Verified clearinghouse connection required.",
+workflowId: workflow.workflowId, trackingId: workflow.trackingId, timeline: workflow.timeline};
 }

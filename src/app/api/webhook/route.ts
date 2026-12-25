@@ -1,28 +1,23 @@
-import { NextResponse } from 'next/server';
-import { processAirtableClaims } from '@/lib/airtable-sync';
+import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 
-// This allows Airtable to talk to your local computer without being blocked
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-};
-
-export async function POST() {
-  console.log("🚀 Webhook hit! Airtable is requesting an appeal...");
-
-  try {
-    // We run this without 'await' if it takes too long, 
-    // or keep 'await' to ensure it finishes before responding.
-    await processAirtableClaims();
-    
-    return NextResponse.json({ message: "Success" }, { headers: corsHeaders });
-  } catch (error) {
-    console.error("❌ Sync Error:", error);
-    return NextResponse.json({ error: "Internal Error" }, { status: 500, headers: corsHeaders });
+export async function POST(req: Request) {
+  const expected = process.env.MAJ_AIRTABLE_WEBHOOK_SECRET;
+  const supplied = req.headers.get("authorization");
+  if (!expected || process.env.MAJ_CLINICAL_PROCESSING_APPROVED !== "true" ||
+      process.env.MAJ_AIRTABLE_SYNC_APPROVED !== "true") {
+    return NextResponse.json({ error: "Airtable integration is not enabled." }, { status: 503 });
   }
-}
-
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: corsHeaders });
+  const a = Buffer.from(supplied || "");
+  const b = Buffer.from("Bearer " + expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+  try {
+    const { processAirtableClaims } = await import("@/lib/airtable-sync");
+    await processAirtableClaims();
+    return NextResponse.json({ message: "Sync completed; generated appeals are drafts." });
+  } catch {
+    return NextResponse.json({ error: "Sync failed." }, { status: 502 });
+  }
 }

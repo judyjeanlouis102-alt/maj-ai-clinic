@@ -39,6 +39,7 @@ payerRules,
 docs: documentationIntelligence,
 });
 
+if (adapterName.toLowerCase() !== "mock") return NextResponse.json({error: "Live clearinghouse integration is not configured."}, {status: 503});
 const adapter = getSubmissionAdapter(adapterName);
 
 const submission = await adapter.submitClaim({
@@ -62,12 +63,12 @@ rawResponse: submission.rawResponse,
 },
 });
 } catch (error: any) {
-console.error("CLAIM SUBMIT ERROR:", error);
+console.error("Claim operation failed.");
 
 return NextResponse.json(
 {
 error: "Failed to submit claim.",
-details: error?.message || "Unknown",
+
 },
 { status: 500 }
 );

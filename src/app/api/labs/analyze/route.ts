@@ -1,11 +1,10 @@
 import OpenAI from "openai";
 
-const openai = new OpenAI({
-apiKey: process.env.OPENAI_API_KEY,
-});
 
 export async function POST(req: Request) {
 try {
+    if (!process.env.OPENAI_API_KEY) return Response.json({error:"AI service not configured."}, {status:503});
+    const openai = new OpenAI({apiKey: process.env.OPENAI_API_KEY});
 const { labText } = await req.json();
 
 if (!labText || !labText.trim()) {
@@ -56,7 +55,7 @@ headers: { "Content-Type": "application/json" },
 }
 );
 } catch (error) {
-console.error("API ERROR:", error);
+console.error("Clinical processing failed.");
 
 return new Response(
 JSON.stringify({ error: "Server error while analyzing labs." }),

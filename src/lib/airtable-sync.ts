@@ -1,9 +1,10 @@
 import Airtable from 'airtable';
 import { generateAutomatedAppeal } from './denial-recovery';
 
-const base = new Airtable({ apiKey: process.env.AIRTABLE_TOKEN }).base('appMl6bjmM9osOAkq');
-const table = base('Medical Claims');
+
 export async function processAirtableClaims() {
+  if (!process.env.AIRTABLE_TOKEN || !process.env.AIRTABLE_BASE_ID) throw new Error("Airtable is not configured.");
+  const table = new Airtable({ apiKey: process.env.AIRTABLE_TOKEN }).base(process.env.AIRTABLE_BASE_ID)("Medical Claims");
   try {
     const records = await table.select({
       maxRecords: 10,
@@ -29,13 +30,13 @@ export async function processAirtableClaims() {
         if (letter) {
           await table.update(record.id, {
             "Generated Appeal": letter,
-            "Status": "Appeal Completed"
+            "Status": "Needs Review"
           });
-          console.log(`✅ Updated Airtable for ${claimData.name}`);
+
         }
       }
     }
   } catch (error) {
-    console.error("Airtable Sync Error:", error);
+    throw error;
   }
 }

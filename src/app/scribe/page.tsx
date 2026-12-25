@@ -1,4 +1,5 @@
 "use client";
+import { setPriorAuthHandoff } from "@/lib/prior-auth-handoff";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -78,62 +79,14 @@ CLAIM READINESS NOTES:
 ${result.claimReadinessNotes || "Not documented."}
 `;
 
-    localStorage.setItem(
-      "maj_prior_auth_from_scribe",
-      JSON.stringify({
-        payerName: "Aetna",
-        planType: "Commercial",
-        serviceCategory: "Imaging / Radiology",
-        cptCode: "70553",
-        diagnosis:
-          result.icd10Suggestions
-            ?.map((x) => `${x.code || ""} ${x.description || ""}`.trim())
-            .join(", ") || "",
-        patientNote: priorAuthText,
-      })
-    );
-
+    setPriorAuthHandoff({ diagnosis: "", patientNote: priorAuthText });
+    setMessage("Verify the clinical note and manually select the actual payer and service.");
     router.push("/risk");
   }
 
   function startDictation() {
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      setMessage("Voice dictation is not supported in this browser. Use Chrome or Edge.");
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-
-    setListening(true);
-    setMessage("Listening... Speak now.");
-
-    recognition.onresult = (event: any) => {
-      let transcript = "";
-
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-
-      setVisitDetails((prev) => `${prev} ${transcript}`.trim());
-    };
-
-    recognition.onerror = () => {
-      setMessage("Voice dictation stopped or failed.");
-      setListening(false);
-    };
-
-    recognition.onend = () => {
-      setListening(false);
-      setMessage("Dictation stopped.");
-    };
-
-    recognition.start();
+    setListening(false);
+    setMessage("Browser dictation is disabled until a privacy-approved speech service is configured. Enter a note manually.");
   }
 
   async function generateNote() {

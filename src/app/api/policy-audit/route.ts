@@ -1,17 +1,8 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
-import { createClient } from "@supabase/supabase-js";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-});
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 function safeJsonParse(text: string) {
   try {
@@ -36,6 +27,9 @@ function normalize(value: string) {
 
 export async function POST(req: Request) {
   try {
+    if (!process.env.OPENAI_API_KEY) return NextResponse.json({error:"Policy audit AI is not configured."},{status:503});
+    const openai = new OpenAI({apiKey:process.env.OPENAI_API_KEY});
+    const supabase = await createSupabaseServerClient();
     const body = await req.json();
 
     const payerName = String(body.payerName || "").trim();
@@ -45,7 +39,7 @@ export async function POST(req: Request) {
     const diagnosis = String(body.diagnosis || "").trim();
     const patientNote = String(body.patientNote || "").trim();
 
-    if (!payerName || !cptCode || !patientNote) {
+    if (!payerName || !planType || !/^(?:\d{5}|[A-Z]\d{4})$/.test(cptCode) || !patientNote) {
       return NextResponse.json(
         { error: "Missing payerName, cptCode, or patientNote" },
         { status: 400 }
@@ -55,37 +49,34 @@ export async function POST(req: Request) {
     const { data: allPolicies, error: policyError } = await supabase
       .from("payer_policies")
       .select("*")
-      .ilike("payer_name", `%${payerName}%`)
+      .eq("payer_name", payerName)
       .order("created_at", { ascending: false });
 
     if (policyError) {
-      return NextResponse.json({ error: policyError.message }, { status: 500 });
+      return NextResponse.json({ error: "Policy repository unavailable." }, { status: 500 });
     }
 
-    const policies = allPolicies || [];
-
-    const exactCptPolicy = policies.find(
-      (p: any) => normalize(p.cpt_code) === normalize(cptCode)
+    // Missing plan or provenance is never treated as a match. Exact code
+    // only; do not infer coverage from another plan or service category.
+    const policies = (allPolicies || []).filter((p: any) =>
+      normalize(p.payer_name) === normalize(payerName) &&
+      normalize(p.plan_type) === normalize(planType) &&
+      normalize(p.cpt_code) === normalize(cptCode) &&
+      normalize(p.service_category) === normalize(serviceCategory) &&
+      p.is_active === true && typeof p.source_url === "string" &&
+      p.source_url.startsWith("https://") &&
+      typeof p.effective_from === "string" &&
+      p.effective_from <= new Date().toISOString().slice(0,10) &&
+      (!p.effective_to || p.effective_to >= new Date().toISOString().slice(0,10))
     );
-
-    const wildcardCategoryPolicy = policies.find(
-      (p: any) =>
-        normalize(p.service_category) === normalize(serviceCategory) &&
-        (p.cpt_code === "*" || !p.cpt_code)
-    );
-
-    const categoryPolicy = policies.find(
-      (p: any) => normalize(p.service_category) === normalize(serviceCategory)
-    );
-
-    const policy = exactCptPolicy || wildcardCategoryPolicy || categoryPolicy;
+    const policy = policies.length === 1 ? policies[0] : null;
 
     if (!policy) {
       return NextResponse.json({
         foundPolicy: false,
         submissionStatus: "NO POLICY FOUND",
-        approvalProbability: 0,
-        denialProbability: 100,
+        approvalProbability: null,
+        denialProbability: null,
         riskLevel: "UNKNOWN",
         summary: `No matching payer policy was found in Supabase for ${payerName}, ${serviceCategory}, CPT ${cptCode}.`,
         checklist: [],
@@ -129,16 +120,6 @@ export async function POST(req: Request) {
       });
     }
 
-    const { data: feeRows } = await supabase
-      .from("payer_fee_schedule")
-      .select("*")
-      .ilike("payer_name", `%${payerName}%`)
-      .eq("cpt_code", cptCode)
-      .eq("is_active", true)
-      .limit(1);
-
-    const feeSchedule = feeRows?.[0] || null;
-
     const prompt = `
 You are MAJ Healthcare OS, a strict payer-policy medical claim and prior authorization compliance engine.
 
@@ -152,7 +133,7 @@ STRICT RULES:
 - Generate claims only from facts in the documentation.
 - Generate medical necessity support only when clinically supported.
 - Do not invent revenue numbers.
-- Revenue comes only from the Supabase fee schedule.
+- Do not estimate revenue or payment or predict payer approval.
 - Return valid JSON only.
 
 PAYER:
@@ -173,8 +154,7 @@ ${diagnosis || "Not documented"}
 MATCHED SUPABASE PAYER POLICY:
 ${JSON.stringify(policy, null, 2)}
 
-REAL FEE SCHEDULE FROM SUPABASE:
-${JSON.stringify(feeSchedule, null, 2)}
+FEE SCHEDULE: unavailable. Do not estimate.
 
 PATIENT DOCUMENTATION:
 ${patientNote}
@@ -294,14 +274,14 @@ Return JSON exactly in this structure:
     const resultText = completion.choices[0].message.content || "{}";
     const result = safeJsonParse(resultText);
 
-    const checklist = Array.isArray(result.checklist) ? result.checklist : [];
+    const checklist = Array.isArray(result.checklist) ? result.checklist.filter((x: any) => x && typeof x === "object").map((x: any) => ({...x, sourceUrl: policy.source_url, sourceName: policy.policy_name || policy.name || "Matched policy", lastVerified: "", sourceNote: "AI-generated assessment; reviewer must match each item against the actual policy."})) : [];
     const totalItems = checklist.length;
 
     const metItems = checklist.filter(
       (item: any) => String(item.status || "").toLowerCase() === "met"
     ).length;
 
-    let approvalProbability =
+    let checklistScore =
       totalItems > 0 ? Math.round((metItems / totalItems) * 100) : 0;
 
     const hasCriticalBlockers =
@@ -314,78 +294,59 @@ Return JSON exactly in this structure:
     );
 
     if (hasCriticalBlockers || hasMissingCriticalChecklistItem) {
-      approvalProbability = Math.min(approvalProbability, 59);
+      checklistScore = Math.min(checklistScore, 59);
     }
 
-    const denialProbability = 100 - approvalProbability;
+
 
     let riskLevel = "HIGH";
     let submissionStatus = "BLOCKED";
 
-    if (approvalProbability >= 85) {
+    if (checklistScore >= 85) {
       riskLevel = "LOW";
-      submissionStatus = "READY TO SUBMIT";
-    } else if (approvalProbability >= 60) {
+      submissionStatus = "HUMAN REVIEW REQUIRED";
+    } else if (checklistScore >= 60) {
       riskLevel = "MODERATE";
-      submissionStatus = "CONDITIONAL";
+      submissionStatus = "HUMAN REVIEW REQUIRED";
     }
 
-    const allowedAmount = Number(feeSchedule?.allowed_amount || 0);
-
-    const revenueImpact =
-      allowedAmount > 0
-        ? {
-            estimatedAllowedAmount: allowedAmount,
-            revenueAtRisk: submissionStatus === "BLOCKED" ? allowedAmount : 0,
-            recoverableRevenue:
-              submissionStatus === "BLOCKED"
-                ? allowedAmount
-                : Math.round(allowedAmount * (denialProbability / 100)),
-            source: feeSchedule?.source_name || "Supabase payer_fee_schedule",
-            note:
-              feeSchedule?.source_note ||
-              "Based on real allowed amount stored in Supabase.",
-          }
-        : {
-            estimatedAllowedAmount: 0,
-            revenueAtRisk: 0,
-            recoverableRevenue: 0,
-            source: "No real fee schedule found",
-            note:
-              "Add real allowed amount in Supabase payer_fee_schedule. App will not hallucinate reimbursement.",
-          };
-
+    const revenueImpact = {
+      estimatedAllowedAmount: 0, revenueAtRisk: 0, recoverableRevenue: 0,
+      source: "Not verified", note: "Contract-specific allowed amount and recoverability not established.",
+    };
     const submissionReadiness = {
-      score: approvalProbability,
+      score: checklistScore,
       status:
-        approvalProbability >= 85
-          ? "READY"
-          : approvalProbability >= 60
+        checklistScore >= 85
+          ? "NEEDS REVIEW"
+          : checklistScore >= 60
           ? "NEEDS REVIEW"
           : "BLOCKED",
       summary:
-        approvalProbability >= 85
-          ? "Documentation appears ready based on Supabase payer rules."
-          : approvalProbability >= 60
+        checklistScore >= 85
+          ? "AI checklist indicates documented items; human verification of the actual policy remains required."
+          : checklistScore >= 60
           ? "Some documentation should be reviewed before submission."
           : "Critical documentation is missing. Submission should be held.",
     };
 
     const finalResult = {
       ...result,
+      checklist,
       foundPolicy: true,
-      payerName: result.payerName || payerName,
-      planType: result.planType || planType,
-      serviceCategory: result.serviceCategory || serviceCategory,
-      cptCode: result.cptCode || cptCode,
-      approvalProbability,
-      denialProbability,
+      payerName,
+      planType,
+      serviceCategory,
+      cptCode,
+      approvalProbability: null,
+      denialProbability: null,
       riskLevel,
       submissionStatus,
       submissionReadiness,
       revenueImpact,
       policyMatched: {
         id: policy.id || null,
+        sourceUrl: policy.source_url,
         policyName: policy.policy_name || policy.name || null,
         cptCode: policy.cpt_code || null,
         serviceCategory: policy.service_category || null,
@@ -397,30 +358,17 @@ Return JSON exactly in this structure:
       },
       planTypeWarning:
         result.planTypeWarning ||
-        "Aetna Commercial, Medicare Advantage, Medicaid, PPO, HMO, and employer plans may differ. Verify member-specific benefits before submission.",
+        "Commercial, Medicare Advantage, Medicaid, PPO, HMO, and employer plans may differ. Verify member-specific benefits before submission.",
       humanReviewDisclaimer:
-        result.humanReviewDisclaimer ||
         "This is a pre-submission readiness tool, not a guarantee of payment, coverage, authorization, or claim approval. Final coding, billing, documentation, and submission decisions remain the responsibility of the provider, biller, or healthcare organization.",
     };
 
-    await supabase.from("claim_policy_audits").insert({
-      payer_name: payerName,
-      plan_type: planType,
-      service_category: serviceCategory,
-      cpt_code: cptCode,
-      diagnosis,
-      patient_note: patientNote,
-      approval_probability: finalResult.approvalProbability || 0,
-      submission_status: finalResult.submissionStatus || "UNKNOWN",
-      audit_result: finalResult,
-    });
-
     return NextResponse.json(finalResult);
   } catch (error: any) {
-    console.error("Policy audit error:", error);
+
 
     return NextResponse.json(
-      { error: error.message || "Policy audit failed" },
+      { error: "Policy audit failed" },
       { status: 500 }
     );
   }

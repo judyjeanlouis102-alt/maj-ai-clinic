@@ -179,53 +179,28 @@ text.match(/Provider:\s*(Dr\.?\s+[A-Z][a-z]+(?: [A-Z][a-z]+)+)/)?.[1]
 }
 
 function parseDiagnosisCodes(text: string): string[] {
-const codes = new Set<string>();
-const matches = text.match(/\b[A-TV-Z][0-9][0-9AB](?:\.\d{1,4})?\b/g) || [];
-
-for (const code of matches) {
-codes.add(code.toUpperCase());
+  const codes = new Set<string>();
+  for (const line of text.split("\n")) {
+    const labeled = line.match(/^\s*(?:ICD-?10(?:-CM)?(?: codes?)?|diagnos(?:is|es)(?: codes?)?)\s*:\s*(.*)$/i);
+    if (!labeled) continue;
+    for (const code of labeled[1].toUpperCase().match(/\b[A-Z]\d[A-Z0-9](?:\.[A-Z0-9]{1,4})?\b/g) || []) codes.add(code);
+  }
+  return [...codes];
 }
-
-return [...codes];
-}
-
 function parseProcedureLines(text: string): ClaimProcedure[] {
-const procedures: ClaimProcedure[] = [];
-const seen = new Set<string>();
-
-const directLines = text.split("\n").map((line) => line.trim());
-
-for (const line of directLines) {
-const m = line.match(/^(\d{5})\s*[—\-:]\s*(.+)$/);
-if (m) {
-const code = m[1].trim();
-const description = cleanValue(m[2]);
-
-if (!seen.has(code)) {
-procedures.push({
-code,
-description,
-units: 1,
-});
-seen.add(code);
+  const procedures = new Map<string, ClaimProcedure>();
+  for (const line of text.split("\n")) {
+    const labeled = line.match(/^\s*(?:CPT(?:\/HCPCS)?|HCPCS|procedure)(?: codes?)?\s*:\s*(.*)$/i);
+    const direct = line.match(/^\s*(\d{5}|[A-Z]\d{4}|\d{4}[FTU])\s*[-—:]\s*(.+)$/);
+    const candidates = labeled
+      ? labeled[1].toUpperCase().match(/\b(?:\d{5}|[A-Z]\d{4}|\d{4}[FTU])\b/g) || []
+      : direct ? [direct[1]] : [];
+    for (const code of candidates) {
+      if (!procedures.has(code)) procedures.set(code, direct ? { code, description: cleanValue(direct[2]) } : { code });
+    }
+  }
+  return [...procedures.values()];
 }
-}
-}
-
-const genericCodes = text.match(/\b\d{5}\b/g) || [];
-for (const code of genericCodes) {
-if (!seen.has(code)) {
-procedures.push({
-code,
-units: 1,
-});
-seen.add(code);
-}
-}
-
-return procedures;
-}
-
 function findBestDateOfService(text: string) {
 return (
 findValue(text, [

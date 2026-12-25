@@ -1,36 +1,58 @@
-import { createMiddlewareClient } from "@supabase/auth-helpers-nextjs";
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance"]);
+const staffRoles = new Set(["admin", "clinic_admin", "clinician", "provider", "biller", "staff"]);
 
 export async function middleware(req: NextRequest) {
-const res = NextResponse.next();
-const supabase = createMiddlewareClient({ req, res });
-
-const {
-data: { user },
-} = await supabase.auth.getUser();
-
-const { pathname } = req.nextUrl;
-
-if (
-pathname.startsWith("/api") ||
-pathname.startsWith("/_next") ||
-pathname === "/favicon.ico"
-) {
-return NextResponse.next();
+  const segment = req.nextUrl.pathname.split("/")[1];
+  if (segment !== "api" && !protectedPages.has(segment)) return NextResponse.next();
+  // The webhook authenticates separately with a server-held secret.
+  if (req.nextUrl.pathname === "/api/webhook") return NextResponse.next();
+  const api = segment === "api";
+  const deny = (message: string, status: number) => api
+    ? NextResponse.json({ error: message }, { status })
+    : status === 401 ? NextResponse.redirect(new URL("/login", req.url))
+      : new NextResponse(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  if (api && !["GET", "HEAD"].includes(req.method)) {
+    const origin = req.headers.get("origin");
+    if (origin !== req.nextUrl.origin) return deny("Same-origin request required.", 403);
+  }
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return deny("Authentication is not configured.", 503);
+  let res = NextResponse.next({ request: req });
+  try {
+    const supabase = createServerClient(url, key, {
+      cookies: {
+        getAll: () => req.cookies.getAll(),
+        setAll: (cookies) => {
+          cookies.forEach(({ name, value }) => req.cookies.set(name, value));
+          res = NextResponse.next({ request: req });
+          cookies.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+        },
+      },
+    });
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return deny("Sign in required.", 401);
+    if (!staffRoles.has(String(user.app_metadata?.role || ""))) {
+      return deny("Your clinic administrator must approve your staff account.", 403);
+    }
+    // Until cross-project tenant ownership and BAAs are confirmed, never
+    // permit direct marketplace PHI access or real notifications in this build.
+    if (req.nextUrl.pathname === "/scheduling" ||
+        req.nextUrl.pathname === "/telehealth" ||
+        ["/api/appointment-email", "/api/telehealth-email", "/api/zoom/create-meeting"].includes(req.nextUrl.pathname)) {
+      return deny("Scheduling and telehealth await verified clinic-scoped access and vendor configuration.", 503);
+    }
+    if (api && !req.nextUrl.pathname.startsWith("/api/insurance/") &&
+        process.env.MAJ_CLINICAL_PROCESSING_APPROVED !== "true") {
+      return deny("Clinical processing is disabled pending privacy, vendor and security approval. Do not enter patient information.", 503);
+    }
+    res.headers.set("Cache-Control", "private, no-store");
+    return res;
+  } catch {
+    return deny("Authentication temporarily unavailable.", 503);
+  }
 }
-
-if (!user && pathname.startsWith("/claims")) {
-return NextResponse.redirect(new URL("/login", req.url));
-}
-
-if (user && pathname === "/login") {
-return NextResponse.redirect(new URL("/claims", req.url));
-}
-
-return res;
-}
-
-export const config = {
-matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
-};
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
