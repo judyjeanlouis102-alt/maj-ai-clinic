@@ -21,8 +21,9 @@ allIssues: ValidationIssue[];
 
 function isValidNpi(npi?: string) {
 if (!npi) return false;
-const digits = npi.replace(/\D/g, "");
-return digits.length === 10;
+if (!/^\d{10}$/.test(npi)) return false;
+const digits = ("80840" + npi).split("").map(Number);
+return digits.reverse().reduce((sum, digit, i) => { const n = i % 2 ? digit * 2 : digit; return sum + (n > 9 ? n - 9 : n); }, 0) % 10 === 0;
 }
 
 function hasRealValue(value?: string) {

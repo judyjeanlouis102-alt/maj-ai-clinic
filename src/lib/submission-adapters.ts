@@ -43,99 +43,22 @@ function nowIso() {
 return new Date().toISOString();
 }
 
-function buildExternalId(prefix: string) {
-return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-}
-
 export class MockSubmissionAdapter implements SubmissionAdapter {
 name = "MockSubmissionAdapter";
-
-async submitClaim(input: {
-claim: ClaimRecord;
-workflow: WorkflowDecision;
-packet: string;
-}): Promise<SubmissionAdapterResult> {
-const { workflow, claim } = input;
-
-if (workflow.status === "BLOCKED") {
+async submitClaim(input: {claim: ClaimRecord; workflow: WorkflowDecision; packet: string}): Promise<SubmissionAdapterResult> {
 return {
-ok: false,
-adapter: this.name,
-externalId: buildExternalId("MOCK-BLOCKED"),
-status: "BLOCKED",
-message: "Mock adapter blocked submission due to workflow blockers.",
-submittedAt: nowIso(),
-rawResponse: {
-payer: claim.payer.name || "Unknown",
-workflowStatus: workflow.status,
-},
+ok: false, adapter: this.name, externalId: "",
+status: input.workflow.status === "BLOCKED" ? "BLOCKED" : "NEEDS_REVIEW",
+message: "Simulation only. No claim was transmitted. A verified clearinghouse connection and human review are required.",
+rawResponse: {source: "mock", transmitted: false}
 };
 }
-
-if (workflow.status === "NEEDS_REVIEW") {
-return {
-ok: true,
-adapter: this.name,
-externalId: buildExternalId("MOCK-REVIEW"),
-status: "NEEDS_REVIEW",
-message: "Mock adapter routed claim to review before simulated submission.",
-submittedAt: nowIso(),
-rawResponse: {
-payer: claim.payer.name || "Unknown",
-workflowStatus: workflow.status,
-},
-};
-}
-
-return {
-ok: true,
-adapter: this.name,
-externalId: buildExternalId("MOCK-SUB"),
-status: "SUBMITTED",
-message: "Mock adapter submitted the claim successfully.",
-submittedAt: nowIso(),
-rawResponse: {
-payer: claim.payer.name || "Unknown",
-workflowStatus: workflow.status,
-},
-};
-}
-
 async checkStatus(externalId: string): Promise<SubmissionStatusResult> {
-let status: SubmissionStatusResult["status"] = "SUBMITTED";
-let message = "Claim is in simulated submitted state.";
-
-if (externalId.includes("BLOCKED")) {
-status = "REJECTED";
-message = "Claim was blocked before submission.";
-} else if (externalId.includes("REVIEW")) {
-status = "QUEUED";
-message = "Claim is queued in simulated review workflow.";
-} else if (externalId.includes("SUB")) {
-status = "ACCEPTED";
-message = "Claim was accepted in the simulated workflow.";
-}
-
-return {
-ok: true,
-adapter: this.name,
-externalId,
-status,
-message,
-checkedAt: nowIso(),
-rawResponse: {
-source: "mock",
-},
-};
+return {ok: false, adapter: this.name, externalId, status: "UNKNOWN",
+message: "No payer status is available from the simulation adapter.", checkedAt: nowIso()};
 }
 }
-
 export function getSubmissionAdapter(kind?: string): SubmissionAdapter {
-const normalized = (kind || "mock").trim().toLowerCase();
-
-switch (normalized) {
-case "mock":
-default:
+if ((kind || "mock").trim().toLowerCase() !== "mock") throw new Error("Live submission adapter not configured.");
 return new MockSubmissionAdapter();
-}
 }

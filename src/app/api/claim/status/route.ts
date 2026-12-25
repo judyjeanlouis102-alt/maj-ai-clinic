@@ -17,17 +17,18 @@ return NextResponse.json(
 );
 }
 
+if (adapterName.toLowerCase() !== "mock") return NextResponse.json({error: "Live clearinghouse integration is not configured."}, {status: 503});
 const adapter = getSubmissionAdapter(adapterName);
 const status = await adapter.checkStatus(externalId);
 
 return NextResponse.json(status);
 } catch (error: any) {
-console.error("CLAIM STATUS ERROR:", error);
+console.error("Claim operation failed.");
 
 return NextResponse.json(
 {
 error: "Failed to check claim status.",
-details: error?.message || "Unknown",
+
 },
 { status: 500 }
 );

@@ -3,12 +3,11 @@ import OpenAI from "openai";
 
 export const runtime = "nodejs";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-});
 
 export async function POST(req: Request) {
   try {
+    if (!process.env.OPENAI_API_KEY) return Response.json({error:"AI service not configured."}, {status:503});
+    const openai = new OpenAI({apiKey: process.env.OPENAI_API_KEY});
     const body = await req.json();
 
     const visitDetails = String(body.visitDetails || "").trim();

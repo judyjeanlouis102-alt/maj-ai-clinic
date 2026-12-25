@@ -1,29 +1,9 @@
 "use client";
+import { takePriorAuthHandoff } from "@/lib/prior-auth-handoff";
 
 import React, { useEffect, useState } from "react";
 
-const insuranceCompanies = [
-  "Aetna",
-  "UnitedHealthcare",
-  "Cigna",
-  "Elevance Health / Anthem",
-  "Blue Cross Blue Shield",
-  "Humana",
-  "Centene",
-  "Molina Healthcare",
-  "Kaiser Permanente",
-  "Highmark",
-  "Oscar Health",
-  "EmblemHealth",
-  "Fidelis Care",
-  "Healthfirst",
-  "Medicare",
-  "Medicaid",
-  "Tricare",
-  "Workers Compensation",
-  "Self-Pay",
-  "Other",
-];
+import { PAYER_FAMILIES as insuranceCompanies } from "@/lib/insurance-network";
 
 const planTypes = [
   "Commercial",
@@ -105,45 +85,30 @@ const cptOptionsByCategory: Record<string, string[]> = {
 };
 
 export default function RiskPage() {
-  const [payerName, setPayerName] = useState("Aetna");
-  const [planType, setPlanType] = useState("Commercial");
-  const [serviceCategory, setServiceCategory] = useState("Imaging / Radiology");
-  const [cptCode, setCptCode] = useState("70553");
+  const [payerName, setPayerName] = useState("");
+  const [planType, setPlanType] = useState("");
+  const [serviceCategory, setServiceCategory] = useState("");
+  const [cptCode, setCptCode] = useState("");
   const [diagnosis, setDiagnosis] = useState("");
   const [patientNote, setPatientNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("maj_prior_auth_from_scribe");
-
-    if (!saved) return;
-
-    try {
-      const data = JSON.parse(saved);
-
-      if (data.payerName) setPayerName(data.payerName);
-      if (data.planType) setPlanType(data.planType);
-      if (data.serviceCategory) setServiceCategory(data.serviceCategory);
-      if (data.cptCode) setCptCode(data.cptCode);
-      if (data.diagnosis) setDiagnosis(data.diagnosis);
-      if (data.patientNote) setPatientNote(data.patientNote);
-
-      localStorage.removeItem("maj_prior_auth_from_scribe");
-    } catch {
-      localStorage.removeItem("maj_prior_auth_from_scribe");
-    }
+    try { localStorage.removeItem("maj_prior_auth_from_scribe"); } catch {}
+    const data = takePriorAuthHandoff();
+    if (data) { setDiagnosis(data.diagnosis); setPatientNote(data.patientNote); }
   }, []);
 
-  const currentCptOptions = cptOptionsByCategory[serviceCategory] || ["70553"];
+  const currentCptOptions = cptOptionsByCategory[serviceCategory] || [];
 
   function handleServiceCategoryChange(value: string) {
     setServiceCategory(value);
-    const firstCpt = cptOptionsByCategory[value]?.[0] || "";
-    setCptCode(firstCpt);
+    setCptCode("");
   }
 
   async function runAudit() {
+    if (![payerName, planType, serviceCategory, cptCode, diagnosis, patientNote].every(x => x.trim())) { setResult({error: "Complete all required fields. Verify the payer and code against the actual order."}); return; }
     setLoading(true);
     setResult(null);
 
@@ -171,7 +136,7 @@ export default function RiskPage() {
   }
 
   const status = result?.submissionStatus || "WAITING";
-  const approval = result?.approvalProbability ?? 0;
+  const approval = result?.submissionReadiness?.score;
 
   return (
     <main style={styles.page}>
@@ -215,6 +180,7 @@ export default function RiskPage() {
               value={payerName}
               onChange={(e) => setPayerName(e.target.value)}
             >
+              <option value="">Select…</option>
               {insuranceCompanies.map((company) => (
                 <option key={company} value={company}>
                   {company}
@@ -228,6 +194,7 @@ export default function RiskPage() {
               value={planType}
               onChange={(e) => setPlanType(e.target.value)}
             >
+              <option value="">Select…</option>
               {planTypes.map((plan) => (
                 <option key={plan} value={plan}>
                   {plan}
@@ -241,6 +208,7 @@ export default function RiskPage() {
               value={serviceCategory}
               onChange={(e) => handleServiceCategoryChange(e.target.value)}
             >
+              <option value="">Select…</option>
               {serviceCategories.map((category) => (
                 <option key={category} value={category}>
                   {category}
@@ -254,6 +222,7 @@ export default function RiskPage() {
               value={cptCode}
               onChange={(e) => setCptCode(e.target.value)}
             >
+              <option value="">Select…</option>
               {currentCptOptions.map((code) => (
                 <option key={code} value={code}>
                   {code}
@@ -293,8 +262,8 @@ export default function RiskPage() {
         </div>
 
         <div style={styles.metricsGrid}>
-          <Metric title="Approval Probability" value={`${approval}%`} />
-          <Metric title="Denial Probability" value={`${result?.denialProbability ?? 0}%`} />
+          <Metric title="Documentation checklist score" value={approval == null || !result?.foundPolicy ? "—" : `${approval}%`} />
+          <Metric title="Payer determination" value="Not verified" />
           <Metric title="Risk Level" value={result?.riskLevel || "—"} />
           <Metric title="Policy Source" value={result?.foundPolicy ? "Supabase" : "Not Found"} />
         </div>
@@ -416,7 +385,7 @@ export default function RiskPage() {
                 <div style={styles.paGrid}>
                   <Info label="Allowed Amount" value={`$${result.revenueImpact.estimatedAllowedAmount}`} />
                   <Info label="Revenue at Risk" value={`$${result.revenueImpact.revenueAtRisk}`} />
-                  <Info label="Recoverable Revenue" value={`$${result.revenueImpact.recoverableRevenue}`} />
+                  <Info label="Recoverable Revenue" value="Not established" />
                 </div>
 
                 <p style={styles.evidence}>{result.revenueImpact.note}</p>

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-const supabase = createClient(
+const supabase = createBrowserClient(
 process.env.NEXT_PUBLIC_SUPABASE_URL!,
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
@@ -49,6 +49,7 @@ return (
 <NavItem href="/scheduling" label="Appointment Scheduling" />
 <NavItem href="/claims" label="Denied Claim Recovery" />
 <NavItem href="/risk" label="Prior Authorization" />
+<NavItem href="/insurance" label="Insurance Network" />
 <NavItem href="/scribe" label="Clinical Documentation Assistant" />
 <NavItem href="/telehealth" label="Telehealth" />
 <NavItem href="/" label="Public Website" />
