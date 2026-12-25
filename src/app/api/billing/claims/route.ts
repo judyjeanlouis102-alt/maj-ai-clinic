@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { UUID, validateProfessionalClaim, moneyCents, verifyEnrollment, submitProfessionalClaim, retrieveClaimStatus, retrieveRemittance, type ClinicBillingIdentity } from "@/lib/stedi-billing";
+import { evaluateClaim, assessPayment, prepareAppeal, type ClaimEvidence, type RulePack, type PaymentEvidence, type DenialEvidence } from "@/lib/payer-rules";
+import { claimFingerprint, toRuleClaim, validateWithStedi, paymentFromRecordedEra, verifyPayerDirectory } from "@/lib/payer-rules-server";
 export const runtime = "nodejs";
 const fail = (error: string, status = 400) => NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});
 const success = (data: unknown, status=200) => NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -71,9 +73,50 @@ export async function POST(req:Request) {
     if(typeof input.claimId!=="string"||!UUID.test(input.claimId)) return fail("Claim ID required.");
     const {data:claim,error:lookupError}=await db.from("maj_billing_claims").select("*").eq("id",input.claimId).eq("clinic_id",clinicId).maybeSingle();
     if(lookupError||!claim) return fail("Claim not found.",404);
+    // Only service-provisioned evidence can establish payer, plan, clinical evidence,
+    // contract terms or policy applicability. Browser input can NEVER supply it.
+    const loadRules = async()=>{
+      const {data:ev,error:evError}=await ctx.db.from("maj_rule_claim_evidence")
+        .select("profile_id,payload_digest,evidence,payment_expectation,denial_evidence,approved_by")
+        .eq("clinic_id",ctx.clinicId).eq("claim_id",claim.id).eq("active",true).maybeSingle();
+      if(evError||!ev||ev.payload_digest!==claimFingerprint(claim.payload)||ev.approved_by===claim.created_by) return {ev:null,evidence:null,pack:null};
+      const {data:row,error:packError}=await ctx.db.from("maj_rule_profiles")
+        .select("pack,approved_by").eq("clinic_id",ctx.clinicId).eq("id",ev.profile_id).eq("active",true).maybeSingle();
+      return {ev,evidence:ev.evidence as ClaimEvidence,pack:packError||!row||row.approved_by===claim.created_by?null:row.pack as RulePack};
+    };
+    const today=()=>{const d=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const part=(k:string)=>d.find(x=>x.type===k)?.value;return part("year")+"-"+part("month")+"-"+part("day");};
+    const preflight=async()=>{
+      const {evidence,pack}=await loadRules();
+      validateProfessionalClaim(claim.payload,ctx.identity);
+      return evaluateClaim(toRuleClaim(claim.payload),evidence,pack,today(),"reviewed");
+    };
+    if(action==="preflight"){
+      const result=await preflight();
+      await audit("PAYER_RULE_PREFLIGHT",claim.id);
+      return success(result);
+    }
+    if(action==="payment_review"){
+      if(claim.state!=="RECEIVED"||typeof input.transactionId!=="string"||!UUID.test(input.transactionId))return fail("Verified matched ERA required.",409);
+      const {ev}=await loadRules();
+      const {data:era,error:eraError}=await ctx.db.from("maj_billing_remittances").select("transaction_id,paid_cents,claim_status_code,bank_receipt_verified")
+        .eq("clinic_id",ctx.clinicId).eq("claim_id",claim.id).eq("transaction_id",input.transactionId).maybeSingle();
+      const expectation=ev?.payment_expectation as PaymentEvidence|null;
+      const result=assessPayment(!eraError&&era&&expectation?paymentFromRecordedEra(expectation,era):null,"reviewed");
+      await audit("CONTRACT_PAYMENT_REVIEW",claim.id);
+      return success(result);
+    }
+    if(action==="appeal_draft"){
+      if(claim.state!=="RECEIVED")return fail("Recorded payer decision required.",409);
+      const {ev,evidence,pack}=await loadRules();
+      const result=prepareAppeal((ev?.denial_evidence??null) as DenialEvidence|null,pack,evidence?.scope??null,today(),"reviewed");
+      await audit("APPEAL_DRAFT_REVIEW",claim.id);
+      return success(result);
+    }
     if(action==="approve"){
       if(!["clinic_admin","reviewer"].includes(role)||claim.created_by===userId||input.confirmReviewed!==true||claim.state!=="DRAFT") return fail("Independent authorized reviewer and explicit attestation required.",403);
       validateProfessionalClaim(claim.payload,identity);
+      const rules=await preflight();
+      if(rules.status!=="RULE_CHECKS_PASSED")return fail("Payer rule review incomplete. Run preflight and resolve documented findings.",409);
       await audit("REVIEW_APPROVAL_REQUESTED",claim.id);
       const {data,error}=await db.from("maj_billing_claims").update({state:"APPROVED",approved_by:userId,approved_at:new Date().toISOString()}).eq("id",claim.id).eq("clinic_id",clinicId).eq("state","DRAFT").select(claimsFields).maybeSingle();
       if(error||!data) return fail("Claim approval failed or was already changed.",409);
@@ -82,6 +125,14 @@ export async function POST(req:Request) {
     if(action==="submit"){
       if(!["clinic_admin","biller"].includes(role)||input.confirmTransmit!==true||claim.state!=="APPROVED"||!claim.approved_by||claim.approved_by===claim.created_by) return fail("An independently reviewed and expressly confirmed claim is required.",403);
       validateProfessionalClaim(claim.payload,identity);
+      const rules=await preflight();
+      if(rules.status!=="RULE_CHECKS_PASSED")return fail("Payer rule review incomplete or stale. Claim not sent.",409);
+      if(process.env.MAJ_STEDI_VALIDATION_APPROVED!=="true")return fail("Non-transmitting vendor validation is not authorized. Claim not sent.",503);
+      const directory=await verifyPayerDirectory(key,claim.payer_id);
+      if(!directory.verified)return fail("Canonical medical payer and 837P support not verified. Claim not sent.",409);
+      const vendorValidation=await validateWithStedi(key,claim.payload);
+      if(!vendorValidation.passed){await audit("VENDOR_VALIDATION_FAILED",claim.id);return fail("Clearinghouse pre-submission edits rejected the claim. Authorized biller review required.",409);}
+      await audit("VENDOR_VALIDATION_PASSED",claim.id);
       const enrollment=await verifyEnrollment(key,identity,claim.payer_id,"professionalClaimSubmission");
       if(!enrollment.verified) return fail("No exact LIVE enrollment; claim not sent.",409);
       await audit("SUBMISSION_REQUESTED",claim.id);
@@ -122,3 +173,4 @@ export async function POST(req:Request) {
     return fail("Unknown billing action.");
   } catch {return fail("Billing operation not completed. Check authorized configuration and claim ledger.",503);}
 }
+
