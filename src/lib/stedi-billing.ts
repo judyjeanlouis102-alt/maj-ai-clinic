@@ -120,6 +120,69 @@ export async function retrieveClaimStatus(key:string, claimId:string, controlNum
   check(nonempty(data.status), "Missing vendor claim status.");
   return {status:data.status as string, reportedBy:typeof data.statusReportedBy === "string" ? data.statusReportedBy : null, chargeCents:data.totalClaimChargeAmount != null ? moneyCents(data.totalClaimChargeAmount) : null, reportedPaidCents:data.totalClaimPaidAmount != null ? moneyCents(data.totalClaimPaidAmount) : null};
 }
+// Retrieve the actual production Claims Lifecycle API history. A single
+// professional submission is the only supported lifecycle here. Resubmissions
+// or ambiguous histories must be handled by authorized staff, not auto-matched.
+export type ClaimTimelineIdentity = {
+  claimId:string; submissionId:string; controlNumber:string; payerId:string; chargeCents:number;
+};
+type TimelineEvent = {kind:"acknowledgment"; id:string; processedAt:string; status:string; reportedBy:string}
+ | {kind:"payment"; id:string; processedAt:string; statusCode:string; paidCents:number; patientResponsibilityCents:number|null; bankReceiptVerified:false}
+ | {kind:"submission"; id:string; processedAt:string};
+export async function retrieveClaimTimeline(key:string,expected:ClaimTimelineIdentity,request:typeof fetch=fetch) {
+  check(nonempty(key) && !key.startsWith("test_"),"A production clearinghouse credential is required.");
+  check(CLAIM_ID.test(expected.claimId) && /^sbm_[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(expected.submissionId),"Exact claim and submission IDs required.");
+  check(/^[A-Z0-9]{1,38}$/.test(expected.controlNumber) && /^[A-Z]{5}$/.test(expected.payerId) && Number.isSafeInteger(expected.chargeCents) && expected.chargeCents>0,"Exact claim identity and charge required.");
+  const url=new URL(CLAIMS+"/claims/"+encodeURIComponent(expected.claimId)+"/timeline");
+  url.searchParams.set("pageSize","100");
+  const events:TimelineEvent[]=[];
+  const seenIds=new Set<string>(),seenTokens=new Set<string>();
+  let submissions=0;
+  let finished=false;
+  const validDateTime=(value:unknown):string=>{
+    check(typeof value==="string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(value) && Number.isFinite(Date.parse(value)),"Invalid timeline event date.");
+    return value;
+  };
+  for(let page=0;page<5;page++){
+    const data=await jsonRequest(url.toString(),key,{method:"GET"},request);
+    check(Array.isArray(data.items)&&data.items.length<=100,"Unexpected claim timeline response.");
+    for(const entry of data.items as unknown[]){
+      check(obj(entry),"Invalid timeline event.");
+      const types=["professionalClaimSubmission","institutionalClaimSubmission","dentalClaimSubmission","claimAcknowledgment","claimPaymentInformation"].filter(name=>Object.hasOwn(entry,name));
+      check(types.length===1 && Object.keys(entry).length===1,"Unknown or mixed timeline event. Review manually.");
+      const kind=types[0], item=rec(entry[kind]);
+      const id=text(item.id);
+      const expectedPrefix=kind==="claimAcknowledgment"?"ack":kind==="claimPaymentInformation"?"clp":"sbm";
+      check(new RegExp("^"+expectedPrefix+"_[0-7][0-9A-HJKMNP-TV-Z]{25}$").test(id)&&!seenIds.has(id),"Invalid or duplicate timeline event ID.");
+      seenIds.add(id);
+      const processedAt=validDateTime(item.processedAt);
+      if(kind==="professionalClaimSubmission"){
+        submissions++;
+        check(submissions===1&&id===expected.submissionId&&item.patientControlNumber===expected.controlNumber&&item.stediPayerId===expected.payerId&&moneyCents(item.totalClaimChargeAmount)===expected.chargeCents,"Submission identity or charge mismatch; resubmissions require manual review.");
+        events.push({kind:"submission",id,processedAt});
+      }else if(kind==="claimAcknowledgment"){
+        const status=text(item.status),reportedBy=text(item.reportedBy);
+        check(["ACCEPTED","REJECTED","RECEIVED","UNKNOWN"].includes(status)&&["PAYER","CLEARINGHOUSE"].includes(reportedBy),"Unrecognized acknowledgment state. Review manually.");
+        events.push({kind:"acknowledgment",id,processedAt,status,reportedBy});
+      }else if(kind==="claimPaymentInformation"){
+        const statusCode=text(item.statusCode);
+        check(/^[A-Z][A-Z0-9_]{0,63}$/.test(statusCode)&&moneyCents(item.totalClaimChargeAmount)===expected.chargeCents,"Unexpected payment event or charge mismatch.");
+        events.push({kind:"payment",id,processedAt,statusCode,paidCents:moneyCents(item.claimPaymentAmount),
+          patientResponsibilityCents:item.patientResponsibilityAmount==null?null:moneyCents(item.patientResponsibilityAmount),bankReceiptVerified:false});
+      }else{
+        throw new Error("Non-professional submissions require manual review.");
+      }
+    }
+    if(data.nextPageToken===undefined||data.nextPageToken===null){finished=true;break;}
+    const token=data.nextPageToken;
+    check(typeof token==="string"&&token.length>0&&token.length<=1024&&!seenTokens.has(token),"Invalid or repeated timeline cursor.");
+    seenTokens.add(token);
+    url.searchParams.set("pageToken",token);
+  }
+  check(finished,"Timeline exceeds safe retrieval limit; review manually.");
+  check(submissions===1,"Exact recorded submission was not found.");
+  return {events,bankReceiptVerified:false as const,notice:"Clearinghouse and payer events are not confirmation of cash settlement. Multiple submissions, reversals and complex adjustments require separate review."};
+}
 export function matchRemittance(report:unknown, transactionId:string, controlNumber:string, chargeCents:number, mode:"test"|"production") {
   check(obj(report) && rec(report.meta).applicationMode === mode && rec(report.meta).transactionId === transactionId,"Wrong remittance mode or transaction.");
   const matches: Json[] = [];

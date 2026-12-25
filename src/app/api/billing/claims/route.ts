@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { configuredServerSupabaseEndpoint } from "@/lib/supabase-endpoint";
-import { UUID, validateProfessionalClaim, moneyCents, verifyEnrollment, submitProfessionalClaim, retrieveClaimStatus, retrieveRemittance, type ClinicBillingIdentity } from "@/lib/stedi-billing";
+import { UUID, validateProfessionalClaim, moneyCents, verifyEnrollment, submitProfessionalClaim, retrieveClaimStatus, retrieveClaimTimeline, retrieveRemittance, type ClinicBillingIdentity } from "@/lib/stedi-billing";
 import { evaluateClaim, assessPayment, prepareAppeal, type ClaimEvidence, type RulePack, type PaymentEvidence, type DenialEvidence } from "@/lib/payer-rules";
 import { claimFingerprint, toRuleClaim, validateWithStedi, paymentFromRecordedEra, verifyPayerDirectory } from "@/lib/payer-rules-server";
 import { buildEligibilityRequest, getEligibilityPayer, requestLiveEligibility, reviewedEligibilityMatches, type EligibilityCandidate } from "@/lib/stedi-eligibility-live";
@@ -197,6 +197,12 @@ export async function POST(req:Request) {
       const {error}=await db.from("maj_billing_claims").update({vendor_status:result.status,vendor_reported_by:result.reportedBy,reported_paid_cents:result.reportedPaidCents,last_status_at:new Date().toISOString()}).eq("id",claim.id).eq("clinic_id",clinicId);
       if(error) return fail("Claim status could not be recorded.",503);
       await audit("STATUS_RETRIEVED",claim.id);
+      return success(result);
+    }
+    if(action==="timeline"){
+      if(claim.state!=="RECEIVED"||!claim.stedi_claim_id||!claim.stedi_submission_id) return fail("No verified clearinghouse receipt.",409);
+      const result=await retrieveClaimTimeline(key,{claimId:claim.stedi_claim_id,submissionId:claim.stedi_submission_id,controlNumber:claim.control_number,payerId:claim.payer_id,chargeCents:Number(claim.charge_cents)});
+      await audit("CLAIM_TIMELINE_RETRIEVED",claim.id);
       return success(result);
     }
     if(action==="reconcile"){
