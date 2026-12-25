@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict';
+const base=new URL(process.env.MAJ_SMOKE_BASE_URL||'http://127.0.0.1:4766');
+if(!['127.0.0.1','localhost','[::1]'].includes(base.hostname))throw new Error('Run on a local demonstration build only.');
+const checks=[
+ ['/','GET',200],['/demo','GET',200],['/login','GET',307],
+ ...['dashboard','claims','risk','scribe','labs','scheduling','telehealth','insurance','billing','billing/rules'].map(path=>['/'+path,'GET',307]),
+ ...['analyze','appointment-email','billing/claims','claim/analyze','claim/fix','claim/recover','claim/scribe-billing','claim/status','claim/submit-packet','claim/submit','claims/analyze','insurance/payers','insurance/eligibility-test','labs/analyze','policy-audit','risk/analyze','scheduling/list','scribe','telehealth-email','webhook','zoom/create-meeting'].map(path=>['/api/'+path,'POST',503]),
+ ['/api/insurance/payers','GET',503],['/api/billing/claims','GET',503],
+];
+for(const [path,method,expected] of checks){
+ const res=await fetch(new URL(path,base),{method,redirect:'manual',headers:{Origin:base.origin},...(method==='POST'?{body:'{}'}:{})});
+ assert.equal(res.status,expected,path);
+ if(expected===307)assert.equal(new URL(res.headers.get('location'),base).pathname,'/demo');
+ if(expected===503){assert.equal(res.headers.get('cache-control'),'no-store');assert.match((await res.json()).error,/demonstration only/);}
+ if(path==='/'){const html=await res.text();assert.match(html,/Open workspace demo/);assert.match(html,/noindex, nofollow/);assert.doesNotMatch(html,/AI workspace|AI Operating System|AI HEALTHCARE OPERATING SYSTEM/i);}
+ if(path==='/demo')assert.match(await res.text(),/fictional scenarios/);
+ console.log(method,path,res.status);
+}
+console.log(checks.length+'/'+checks.length+' public demo checks passed');

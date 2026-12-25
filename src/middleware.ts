@@ -1,12 +1,25 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { configuredServerSupabaseEndpoint } from "./lib/supabase-endpoint";
+import { isIsolatedRehearsal } from "./lib/release-mode";
 
 const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance", "billing"]);
 const staffRoles = new Set(["admin", "clinic_admin", "clinician", "provider", "biller", "staff"]);
 
 export async function middleware(req: NextRequest) {
   const segment = req.nextUrl.pathname.split("/")[1];
+  // The public release permits only static/demo content. Reject every API,
+  // including webhooks, before reading request bodies or contacting auth.
+  if (!isIsolatedRehearsal()) {
+    if (segment === "api") return NextResponse.json(
+      {error:"MAJClinic public demonstration only. Live transactions and data collection are disabled."},
+      {status:503,headers:{"Cache-Control":"no-store"}}
+    );
+    if (segment === "login" || protectedPages.has(segment)) {
+      return NextResponse.redirect(new URL("/demo",req.url),307);
+    }
+    return NextResponse.next();
+  }
   if (segment !== "api" && !protectedPages.has(segment)) return NextResponse.next();
   // The webhook authenticates separately with a server-held secret.
   if (req.nextUrl.pathname === "/api/webhook") return NextResponse.next();

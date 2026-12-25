@@ -1,13 +1,16 @@
 import Link from "next/link";
 import styles from "./page.module.css";
+import {isIsolatedRehearsal} from "@/lib/release-mode";
 
 const modules = [
-  { title: "Revenue cycle", description: "Organize professional claims, review coding and documentation, and track reimbursement evidence.", features: ["Claim preparation", "Payer rule review", "Payment reconciliation"], mark: "↗" },
+  { title: "Revenue cycle", description: "Organize professional claims, review coding and documentation, and track reimbursement evidence.", features: ["Claim preparation", "Payer rule review", "Payment reconciliation"], mark: "↑" },
   { title: "Clinical documentation", description: "Prepare structured encounter notes and documentation for clinician review.", features: ["Encounter notes", "Documentation checklist", "Appeal drafts"], mark: "≡" },
   { title: "Practice operations", description: "A foundation for connecting scheduling, provider workflows and virtual care.", features: ["Appointment workflow", "Provider scheduling", "Telehealth integration"], mark: "+" },
 ];
 
 export default function LandingPage() {
+  const rehearsal=isIsolatedRehearsal();
+  const entry=rehearsal?"/login":"/demo";
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -20,7 +23,7 @@ export default function LandingPage() {
             <a href="#platform">Platform</a>
             <a href="#workflow">Workflow</a>
           </div>
-          <Link href="/login" className={styles.navButton}>Sign in <span aria-hidden="true">↗</span></Link>
+          <Link href={entry} className={styles.navButton}>{rehearsal?"Sign in":"View demo"} <span aria-hidden="true">→</span></Link>
         </nav>
       </header>
 
@@ -31,10 +34,10 @@ export default function LandingPage() {
             <h1>Built for the way<br className={styles.desktopBreak}/> <em>healthcare works.</em></h1>
             <p className={styles.lead}>Bring documentation, revenue cycle and practice operations into a single, purposeful workspace.</p>
             <div className={styles.actions}>
-              <Link href="/login" className={styles.primary}>Enter workspace <span aria-hidden="true">→</span></Link>
+              <Link href={entry} className={styles.primary}>{rehearsal?"Enter workspace":"Open workspace demo"} <span aria-hidden="true">→</span></Link>
               <a href="#platform" className={styles.secondary}>Explore platform</a>
             </div>
-            <p className={styles.pilotNote}>Preview environment · Synthetic records only. Live clinical transactions are not available.</p>
+            <p className={styles.pilotNote}>Development preview · Synthetic records only. Live clinical transactions and commercial services are not available.</p>
           </div>
 
           <div className={styles.preview} aria-label="Illustrative claims review workspace, not live data">
@@ -93,7 +96,7 @@ export default function LandingPage() {
       <footer className={styles.footer}>
         <div><strong>MAJClinic</strong><span>MAJ Health Group</span></div>
         <p>Preview only. Do not enter real patient or insurance information.</p>
-        <Link href="/login">Sign in →</Link>
+        <Link href={entry}>{rehearsal?"Sign in":"View demo"} →</Link>
       </footer>
     </main>
   );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { isIsolatedRehearsal } from "@/lib/release-mode";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,7 +15,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "MAJClinic | Clinical Operations",
-  description: "Clinic workflow and insurance readiness pilot. No live patient transactions." ,
+  description: "Clinic workflow and insurance readiness pilot. No live patient transactions.",
+  robots: {index:false,follow:false},
 };
 
 export default function RootLayout({
@@ -27,9 +29,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {process.env.NEXT_PUBLIC_MAJ_SYNTHETIC_ONLY === "1" && (
+        {(
           <div role="status" style={{ background: "#15304d", color: "#fff", textAlign: "center", padding: "10px 16px", fontSize: 14, fontWeight: 600 }}>
-            MAJClinic isolated rehearsal — synthetic data only. Never enter real patient or insurance information.
+            {isIsolatedRehearsal()?"MAJClinic isolated rehearsal":"MAJClinic development demonstration"} — synthetic data only. Never enter real patient or insurance information.
           </div>
         )}
         {children}
