@@ -17,7 +17,7 @@ export async function middleware(req: NextRequest) {
     res.headers.set("Cache-Control", "private, no-store");
     res.headers.set("Referrer-Policy", "no-referrer");
     res.headers.set("X-Frame-Options", "DENY");
-    res.headers.set("Permissions-Policy", approvedScribeRequest(req.headers) && clinicalScribeApproval().dictation ? "microphone=(self)" : "microphone=()");
+    res.headers.set("Permissions-Policy", approvedScribeRequest(req.headers) && (clinicalScribeApproval().dictation||clinicalScribeApproval().localDictation) ? "microphone=(self), on-device-speech-recognition=(self)" : "microphone=()");
     return res;
   }
   if (path === "/api/clinical-scribe" || path === "/api/clinical-scribe/transcribe") {

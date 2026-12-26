@@ -39,3 +39,10 @@ test('audio validation and exact provider interaction using simulated transport 
  await assert.rejects(transcribeRecording(data,'audio/webm',{...env,MAJ_SCRIBE_DICTATION_ENABLE:'false'},send));
  assert.equal(called,1);
 });
+test('on-device clinical recognition requires independent approval and never enables on public hosting',()=>{
+ const local={...env,MAJ_SCRIBE_LOCAL_DICTATION_ENABLE:'true',MAJ_SCRIBE_LOCAL_DEVICE_APPROVAL_REF:'test-device',MAJ_SCRIBE_LOCAL_PRIVACY_APPROVAL_REF:'test-privacy',MAJ_SCRIBE_DICTATION_ENABLE:'false'};
+ assert.equal(clinicalScribeApproval(local).localDictation,true);
+ assert.equal(clinicalScribeApproval(local).dictation,false);
+ assert.equal(clinicalScribeApproval({...local,MAJ_SCRIBE_LOCAL_DEVICE_APPROVAL_REF:''}).localDictation,false);
+ assert.equal(clinicalScribeApproval({...local,VERCEL:'1'}).localDictation,false);
+});

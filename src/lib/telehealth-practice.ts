@@ -5,3 +5,5 @@ export type VirtualReadinessItem=typeof virtualReadinessItems[number];
 export function virtualReady(status:VisitStatus,checks:readonly VirtualReadinessItem[]){
  return status==="Checked in"&&virtualReadinessItems.every(item=>checks.includes(item));
 }
+
+export type PracticeVisitPacket={visitId:string;note:import("./practice-dictation").VoiceNote;templateId:import("./practice-dictation").PracticeTemplateId;status:"review_required"};

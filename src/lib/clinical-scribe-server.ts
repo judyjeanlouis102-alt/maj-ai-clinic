@@ -28,3 +28,10 @@ export async function verifiedScribeActor(auth:Awaited<ReturnType<typeof scribeA
 export function scribeResponse(body:unknown,status=200){
   return Response.json(body,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
 }
+
+export async function verifiedVisitBillingActor(auth:Awaited<ReturnType<typeof scribeAuth>>){
+  const {data:{user},error}=await auth.auth.getUser();
+  if(error||!user||user.is_anonymous||!["biller","clinic_admin"].includes(String(user.app_metadata?.role)))return null;
+  const assurance=await auth.auth.mfa.getAuthenticatorAssuranceLevel();
+  return !assurance.error&&assurance.data.currentLevel==="aal2"&&assurance.data.nextLevel==="aal2"?user.id:null;
+}

@@ -20,7 +20,8 @@ export function clinicalScribeApproval(env: Environment = process.env, now = Dat
   const dictation = enabled && env.MAJ_SCRIBE_DICTATION_ENABLE === "true" &&
     [env.MAJ_SCRIBE_TRANSCRIPTION_BAA_REF,env.MAJ_SCRIBE_TRANSCRIPTION_RETENTION_REF,env.MAJ_SCRIBE_TRANSCRIPTION_MODEL_APPROVAL_REF].every(reference) &&
     env.MAJ_SCRIBE_TRANSCRIPTION_MODEL === "gpt-transcribe" && !!env.MAJ_SCRIBE_TRANSCRIPTION_API_KEY && !!env.MAJ_SCRIBE_TRANSCRIPTION_PROJECT;
-  return {enabled,dictation,origin};
+  const localDictation=enabled&&env.MAJ_SCRIBE_LOCAL_DICTATION_ENABLE==="true"&&[env.MAJ_SCRIBE_LOCAL_DEVICE_APPROVAL_REF,env.MAJ_SCRIBE_LOCAL_PRIVACY_APPROVAL_REF].every(reference);
+  return {enabled,dictation,localDictation,origin};
 }
 export function approvedScribeRequest(headers: Headers, approval = clinicalScribeApproval(), mutation = false) {
   if (!approval.enabled || !approval.origin) return false;

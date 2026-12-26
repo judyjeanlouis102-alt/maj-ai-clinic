@@ -9,6 +9,7 @@ import {
 import styles from "./ClinicWorkspace.module.css";
 import SampleScribe from "./SampleScribe";
 import PracticeTelehealth from "./PracticeTelehealth";
+import type {PracticeVisitPacket} from "@/lib/telehealth-practice";
 import {InsurancePractice,AuthorizationPractice,LabsPractice} from "./PracticeAncillary";
 
 type View = "overview"|"scribe"|"claims"|"schedule"|"telehealth"|"authorization"|"insurance"|"labs"|"documentation"|"payments"|"recovery";
@@ -42,6 +43,7 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
   const [reconciled,setReconciled]=useState(false);
   const [notice,setNotice]=useState("");
   const [scribeReset,setScribeReset]=useState(0);
+  const [visitPacket,setVisitPacket]=useState<PracticeVisitPacket|null>(null);
   const selectedReview=reviewSampleClaim(selected);
   const payment=samplePayment();
   const reviewed=Object.values(claims).filter(s=>s==="Reviewed").length;
@@ -53,7 +55,7 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
   const openClaim=(id:SampleClaimId)=>{setSelected(id);go("claims");};
   const runChecks=()=>{const status=reviewStatus(selected);setClaims(current=>({...current,[selected]:status}));setNotice(status==="Checks passed"?"Sample checks passed. Review the findings before acknowledging.":"Sample claim is blocked or requires review. Resolve the findings before approval.");};
   const markReviewed=()=>{const status=acknowledgeSampleClaim(selected,claims[selected]);setClaims(current=>({...current,[selected]:status}));if(status==="Reviewed")setNotice("Marked reviewed in this sample workspace. Nothing was transmitted.");};
-  const reset=()=>{setScribeReset(n=>n+1);setClaims(initialClaims());setVisits(initialVisits());setDocs([]);setShowAppeal(false);setReconciled(false);setSelected("CLM-001");setFilter("all");setNotice("Sample workspace reset.");};
+  const reset=()=>{setVisitPacket(null);setScribeReset(n=>n+1);setClaims(initialClaims());setVisits(initialVisits());setDocs([]);setShowAppeal(false);setReconciled(false);setSelected("CLM-001");setFilter("all");setNotice("Sample workspace reset.");};
   const queue=(compact=false)=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Claim</th><th>Service</th><th>Review focus</th><th>Status</th><th><span className={styles.srOnly}>Action</span></th></tr></thead><tbody>{sampleClaims.filter(c=>compact||filter==="all"||claims[c.id]===filter).map(c=><tr key={c.id} className={view==="claims"&&selected===c.id?styles.selectedRow:undefined}><td><strong>{c.id}</strong></td><td>{c.service}</td><td>{c.issue}</td><td><Status status={claims[c.id]} tone={claimTone(claims[c.id])}/></td><td><button className={styles.textButton} onClick={()=>openClaim(c.id)} aria-label={"Review "+c.id}>Review →</button></td></tr>)}</tbody></table>{!compact&&!sampleClaims.some(c=>filter==="all"||claims[c.id]===filter)&&<p className={styles.empty}>No claims in this status.</p>}</div>;
   return <main className={styles.shell}>
     <aside className={styles.sidebar}>
@@ -80,12 +82,15 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
           <div className={styles.twoColumns}><section className={styles.panel}><h2>Today&apos;s schedule</h2><p className={styles.muted}>Fictional appointments</p>{sampleVisits.map(v=><div className={styles.listRow} key={v.id}><div><strong>{v.time} · {v.service}</strong><small>{v.method} · {v.id}</small></div><Status status={visits[v.id]} tone={visits[v.id]==="Completed"?"green":"slate"}/></div>)}<button className={styles.textButton} onClick={()=>go("schedule")}>Manage sample schedule →</button></section><section className={styles.panel}><h2>Documentation review</h2><p className={styles.muted}>{docs.length} of {documentationItems.length} items reviewed.</p><div className={styles.progress}><div style={{width:(docs.length/documentationItems.length*100)+"%"}}/></div>{documentationItems.map(item=><div className={styles.listRow} key={item}><span>{item}</span><Status status={docs.includes(item)?"Reviewed":"Pending"} tone={docs.includes(item)?"green":"slate"}/></div>)}<button className={styles.textButton} onClick={()=>go("documentation")}>Open documentation →</button><button className={styles.textButton} onClick={()=>go("scribe")}>Open Clinical Scribe →</button></section></div>
         </>}
         {view==="scribe"&&<SampleScribe key={scribeReset}/>}
-        {view==="telehealth"&&<PracticeTelehealth key={scribeReset} visits={visits} onCheckIn={id=>updateVisit(id,"Scheduled")} onComplete={id=>updateVisit(id,"Checked in")} onScribe={()=>go("scribe")} onSchedule={()=>go("schedule")}/>}
+        {view==="telehealth"&&<PracticeTelehealth key={scribeReset} visits={visits} onCheckIn={id=>updateVisit(id,"Scheduled")} onComplete={id=>updateVisit(id,"Checked in")} onSchedule={()=>go("schedule")} packet={visitPacket} onPacket={setVisitPacket} onBilling={()=>go("claims")}/>}
         {view==="insurance"&&<InsurancePractice/>}
         {view==="authorization"&&<AuthorizationPractice onOpen={()=>openClaim("CLM-002")}/>}
         {view==="labs"&&<LabsPractice/>}
         {view==="claims"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>REVENUE CYCLE</p><h1>Claims workspace</h1><p>Review sample claim evidence and identify potential issues.</p></div></div>
+          {visitPacket&&<section className={styles.panel}><div className={styles.panelHeader}><div><h2>Linked encounter billing review · {visitPacket.visitId}</h2><p>Telehealth · reviewed unsigned fictional SOAP note</p></div><Status status="Review required" tone="amber"/></div>
+          <div className={styles.scribeNote}>{Object.entries(visitPacket.note).map(([k,v])=><article key={k}><h3>{k}</h3><p>{v}</p></article>)}</div>
+          <div className={styles.dictationWarning}><strong>Not a submitted claim.</strong><p>Verify signed documentation, exact payer/plan, eligibility, prior authorization, codes, telehealth modality, place of service, modifiers and enrollment. No claim details are inferred from the note.</p></div><button className={styles.outlineButton} onClick={()=>go("telehealth")}>Return to linked virtual visit</button></section>}
           <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Work queue</h2><p>Six fictional claims; no insurer records.</p></div><label className={styles.filter}><span>Filter status</span><select aria-label="Filter claim status" value={filter} onChange={e=>setFilter(e.target.value)}>{["all","Unreviewed","Needs resolution","Checks passed","Reviewed"].map(option=><option value={option} key={option}>{option==="all"?"All claims":option}</option>)}</select></label></div>{queue()}</section>
           <section className={styles.panel}><div className={styles.panelHeader}><div><h2>{selected} · {selectedReview.item.service}</h2><p>{selectedReview.item.issue} · Fictional payer and policy</p></div><Status status={claims[selected]} tone={claimTone(claims[selected])}/></div>
             <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Procedure</th><th>Diagnosis</th><th>Modifier</th><th>Service date</th><th>Units</th><th>Charge</th></tr></thead><tbody>{selectedReview.data.claim.lines.map((line,index)=><tr key={index}><td>{line.code}</td><td>{line.diagnoses.join(", ")}</td><td>{line.modifiers.join(", ")||"—"}</td><td>{line.date}</td><td>{line.units}</td><td>{money(line.chargeCents)}</td></tr>)}</tbody></table></div>

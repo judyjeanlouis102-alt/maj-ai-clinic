@@ -37,16 +37,16 @@ async function downloadPDF(text:string){
  pdf.save("MAJClinic_Fictional_SOAP_Note.pdf");
 }
 
-export default function PracticeDictation(){
+export default function PracticeDictation({encounterId,allowHandoff=false,onHandoff,initialPacket}:{encounterId?:string;allowHandoff?:boolean;onHandoff?:(note:VoiceNote,templateId:PracticeTemplateId)=>void;initialPacket?:{note:VoiceNote;templateId:PracticeTemplateId}}={}){
  const [supported,setSupported]=useState<boolean|null>(null),[local,setLocal]=useState<LocalStatus>("checking");
  const [entry,setEntry]=useState<"voice"|"typed">("voice");
- const [mode,setMode]=useState<"browser"|"local">("browser"),[consent,setConsent]=useState(false),[browserConsent,setBrowserConsent]=useState(false);
+ const [mode,setMode]=useState<"browser"|"local">("browser"),[consent,setConsent]=useState(!!initialPacket),[browserConsent,setBrowserConsent]=useState(false);
  const [stage,setStage]=useState<Stage>("idle"),[elapsed,setElapsed]=useState(0),[message,setMessage]=useState(""),[transcript,setTranscript]=useState(""),[interim,setInterim]=useState("");
- const [target,setTarget]=useState<VoiceTarget>("All sections"),[templateId,setTemplateId]=useState<PracticeTemplateId>("follow-up");
- const [autoDraft,setAutoDraft]=useState(true),[smart,setSmart]=useState(true),[note,setNote]=useState<VoiceNote|null>(null),[unassigned,setUnassigned]=useState(""),[suggestions,setSuggestions]=useState<{section:VoiceSection;text:string}[]>([]);
- const [destination,setDestination]=useState<VoiceSection>("Subjective"),[reviewed,setReviewed]=useState(false),[generatedSource,setGeneratedSource]=useState(""),[edited,setEdited]=useState(false),[exporting,setExporting]=useState(false),[confirmRebuild,setConfirmRebuild]=useState(false);
+ const [target,setTarget]=useState<VoiceTarget>("All sections"),[templateId,setTemplateId]=useState<PracticeTemplateId>(initialPacket?.templateId??(encounterId?"telehealth":"follow-up"));
+ const [autoDraft,setAutoDraft]=useState(true),[smart,setSmart]=useState(true),[note,setNote]=useState<VoiceNote|null>(initialPacket?{...initialPacket.note}:null),[unassigned,setUnassigned]=useState(""),[suggestions,setSuggestions]=useState<{section:VoiceSection;text:string}[]>([]);
+ const [destination,setDestination]=useState<VoiceSection>("Subjective"),[reviewed,setReviewed]=useState(!!initialPacket),[generatedSource,setGeneratedSource]=useState(""),[edited,setEdited]=useState(!!initialPacket),[exporting,setExporting]=useState(false),[confirmRebuild,setConfirmRebuild]=useState(false);
  const instance=useRef<SpeechEngine|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),mounted=useRef(true),generation=useRef(0),recordingStage=useRef<Stage>("idle");
- const currentTranscript=useRef(""),editedRef=useRef(false);
+ const currentTranscript=useRef(""),editedRef=useRef(!!initialPacket);
  const active=stage!=="idle",template=getPracticeTemplate(templateId);
  const destroy=()=>{generation.current++;if(timer.current)clearTimeout(timer.current);timer.current=null;const engine=instance.current;instance.current=null;if(engine){engine.onstart=null;engine.onresult=null;engine.onerror=null;engine.onend=null;try{engine.abort();}catch{}}recordingStage.current="idle";};
  useEffect(()=>{
@@ -127,7 +127,7 @@ export default function PracticeDictation(){
  return <>
  <div className={styles.scribeTemplateBar}>
   <div><label className={styles.scribeLabel} htmlFor="practice-template">Encounter template</label><select id="practice-template" className={styles.dictationSelect} value={templateId} disabled={active} onChange={e=>{setTemplateId(e.target.value as PracticeTemplateId);setReviewed(false);}}>{practiceTemplates.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
-  <div className={styles.scribeTemplateMeta}><strong>{template.specialty}</strong><span>Four-section SOAP documentation</span></div>
+  <div className={styles.scribeTemplateMeta}><strong>{template.specialty}</strong><span>{encounterId?encounterId+" · virtual encounter":"Four-section SOAP documentation"}</span></div>
   <div className={styles.scribeTemplateMeta}><strong>{progress?progress.filled+" / 4 sections":"0 / 4 sections"}</strong><span>{stale?"Transcript changed":reviewed?"Practice reviewed":"Unsigned draft"}</span></div>
  </div>
  <div className={styles.scribeGrid}>
@@ -173,6 +173,7 @@ export default function PracticeDictation(){
     <div className={styles.scribeMissing}><strong>{progress!.missing.length?"Missing documentation: "+progress!.missing.join(", "):"All four sections contain text"}</strong><p>Check every word, negation, medication name and number against the fictional source. Completeness is not clinical accuracy or medical necessity.</p></div>
     <label className={styles.dictationCheck}><input type="checkbox" checked={reviewed} disabled={stale||!!unassigned.trim()||!!progress!.missing.length||active} onChange={e=>setReviewed(e.target.checked)}/>I reviewed all headings and source facts in this fictional draft.</label>
     <div className={styles.exportActions}><button className={styles.primary} disabled={!exportReady} onClick={async()=>{try{await navigator.clipboard.writeText(exportText());setMessage("Fictional SOAP note copied.");}catch{setMessage("Clipboard is unavailable. Download the fictional note instead.");}}}>Copy note</button><button className={styles.outlineButton} disabled={!exportReady} onClick={()=>{downloadText(exportText());setMessage("Fictional text export requested.");}}>Download TXT</button><button className={styles.outlineButton} disabled={!exportReady||exporting} onClick={async()=>{setExporting(true);try{await downloadPDF(exportText());setMessage("Fictional PDF export requested.");}catch{setMessage("PDF export unavailable. Use the TXT option.");}finally{setExporting(false);}}}>{exporting?"Preparing PDF…":"Download PDF"}</button></div>
+    {onHandoff&&<div className={styles.typedOptions}><h3>Linked billing review</h3><p className={styles.muted}>{allowHandoff?"Create a review packet for this completed fictional visit. No codes or claims are generated.":"Complete the virtual visit before creating the billing-review packet."}</p><button className={styles.primary} disabled={!allowHandoff||!reviewed||!exportReady||!!unassigned.trim()||!!progress!.missing.length} onClick={()=>{onHandoff({...note},templateId);setMessage("Fictional billing-review packet created for the same encounter.");}}>Create linked billing review packet</button></div>}
     <p className={styles.muted}>Exports are labeled fictional and unsigned. They may contain incomplete sections or unassigned text.</p>
    </>}
    <p className={styles.muted}>No claim, order, medical decision, signature or patient record is created.</p>
