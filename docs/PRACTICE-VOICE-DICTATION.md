@@ -9,14 +9,23 @@ database, paid API or existing healthcare vendor credentials.
 Open /workspace?view=scribe (or /scribe). Acknowledge fictional-only use.
 If using browser voice, also acknowledge that the browser may transmit audio
 to its own speech provider. Select Start recording, speak after Listening
-appears, then stop and review the transcript. For automatic local SOAP
+appears, then stop and review the transcript and automatically generated draft. For automatic local SOAP
 formatting, explicitly say "Subjective section", "Objective section",
 "Assessment section", "Plan section" before each set of facts. Alternatively,
-dictate to a selected section. Unlabeled material is shown as unassigned for
-review; no diagnosis, exam value, or treatment is inferred. Correct the
+dictate to a selected section. The optional narrative organizer proposes verbatim placements only for clearly
+worded statements; ambiguous text remains unassigned for human review.
+No diagnosis, exam value, or treatment is inferred. Correct the
 editable sections and review the unsigned fictional draft. A built-in fictional
 example and typed transcript are available without microphone access.
 Acknowledge both notices before browser-managed audio recognition.
+
+Choose one of five encounter templates for documentation prompts, not automatic
+findings. Dictate successive sections or an entire encounter. Each new recording
+is separated from earlier source text. After manual edits, separate new recordings
+can be appended without replacing the edits; earlier source changes require
+a deliberate rebuild. Review missing sections and suggested placement, manually
+assign ambiguous text, and copy or download a labeled fictional unsigned text/PDF.
+There is no clinical completeness validation or medical necessity determination.
 
 ## Data and limits
 - Fictional input only. Real patient records, identifiers and recordings are

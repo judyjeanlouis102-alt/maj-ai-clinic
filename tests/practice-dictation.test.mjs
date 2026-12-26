@@ -58,3 +58,54 @@ test('microphone and browser errors produce useful non-sensitive guidance',()=>{
  assert.match(speechErrorMessage('audio-capture'),/microphone/);
  assert.match(speechErrorMessage('unknown'),/Try again/);
 });
+
+import {appendedPracticeSource,mergePracticeDraft,appendDictationSegment,organizePracticeNarrative,suggestNarrativeSection,documentationProgress,formattedPracticeExport,getPracticeTemplate} from '../src/lib/practice-dictation.ts';
+test('guided multi-section dictation preserves prior recording chunks and section intent',()=>{
+ const a=appendDictationSegment('','fictional patient reports cough','Subjective');
+ const b=appendDictationSegment(a.text,'recorded temperature 98.6','Objective');
+ const c=appendDictationSegment(b.text,'fictional follow-up documented','Plan');
+ const r=organizePracticeNarrative(c.text);
+ assert.equal(r.note.Subjective,'fictional patient reports cough');
+ assert.equal(r.note.Objective,'recorded temperature 98.6');
+ assert.equal(r.note.Plan,'fictional follow-up documented');
+ assert.deepEqual(missingVoiceSections(r.note),['Assessment']);
+ assert.equal(appendDictationSegment(c.text,'','Plan').text,c.text);
+ assert.equal(appendDictationSegment('x'.repeat(MAX_TRANSCRIPT-5),'new words','Plan').limited,true);
+});
+test('natural speech is conservatively suggested without rewriting words or inventing data',()=>{
+ const source='Fictional patient reports cough. Patient denies fever. Recorded temperature is 98.6 degrees. Clinician assesses cough. Clinician plans follow-up next week. Unclear detail.';
+ const r=organizePracticeNarrative(source);
+ assert.equal(r.note.Subjective,'Fictional patient reports cough.\nPatient denies fever.');
+ assert.equal(r.note.Objective,'Recorded temperature is 98.6 degrees.');
+ assert.equal(r.note.Assessment,'Clinician assesses cough.');
+ assert.equal(r.note.Plan,'Clinician plans follow-up next week.');
+ assert.equal(r.unassigned,'Unclear detail.');
+ assert.equal(r.suggestions.length,5);
+ assert.deepEqual(organizePracticeNarrative(source,false).note,emptyVoiceNote());
+ assert.equal(suggestNarrativeSection('Patient reports concerns and clinician recommends further evaluation.'),null);
+ assert.equal(suggestNarrativeSection('No diagnosis documented.'),null);
+});
+test('template prompts and exports never inject undocumented findings or claim a signature',()=>{
+ const template=getPracticeTemplate('neurology');assert.equal(template.specialty,'Neurology');
+ const note={...emptyVoiceNote(),Subjective:'Fictional dizziness.'};
+ const p=documentationProgress(note,'unassigned');assert.equal(p.filled,1);assert.equal(p.unassigned,true);assert.deepEqual(p.missing,['Objective','Assessment','Plan']);
+ const out=formattedPracticeExport(note,'neurology','unassigned',true);assert.match(out,/Neurology consultation/);assert.match(out,/Practice reviewed — unsigned/);assert.match(out,/OBJECTIVE\nNot documented/);assert.match(out,/UNASSIGNED — REVIEW REQUIRED/);assert.doesNotMatch(out,/cranial nerves/);
+});
+
+test('new full encounter recording cannot inherit a prior explicit section and edited notes can merge safely',()=>{
+ const first=appendDictationSegment('','old fictional cough','Subjective').text;
+ const second=appendDictationSegment(first,'Recorded temperature is 98.6 degrees. Clinician plans follow-up.','All sections').text;
+ const result=organizePracticeNarrative(second);
+ assert.equal(result.note.Subjective,'old fictional cough');
+ assert.equal(result.note.Objective,'Recorded temperature is 98.6 degrees.');
+ assert.equal(result.note.Plan,'Clinician plans follow-up.');
+ const edited={...emptyVoiceNote(),Subjective:'Manually corrected fictional cough.'};
+ const addition=appendedPracticeSource(first,second);
+ assert.ok(addition);
+ const merged=mergePracticeDraft(edited,'Existing unassigned.',addition);
+ assert.equal(merged.note.Subjective,edited.Subjective);
+ assert.equal(merged.note.Objective,result.note.Objective);
+ assert.equal(merged.unassigned,'Existing unassigned.');
+ assert.equal(appendedPracticeSource(first,'Changed earlier source.'),null);
+ assert.equal(suggestNarrativeSection('Patient reports cough and recorded temperature is 98.6.'),null);
+});
