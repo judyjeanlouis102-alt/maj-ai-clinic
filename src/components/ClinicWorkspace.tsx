@@ -57,7 +57,7 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
     <div className={styles.content}>
       <header className={styles.topbar}><div><Link href="/">MAJClinic</Link><span> / {tabs.find(t=>t.id===view)?.label}</span></div><button onClick={reset} className={styles.outlineButton}>Reset sample records</button></header>
       <div className={styles.main}>
-        <div className={styles.safety}><span aria-hidden="true">ⓘ</span><p><strong>Sample-record workspace.</strong> Changes stay in this browser session; no real patient data, payer transmissions, bookings or payments.</p></div>
+        <div className={styles.safety}><span aria-hidden="true">ⓘ</span><p><strong>Sample-record workspace.</strong> Sample changes stay in this browser session. Practice voice may use the browser speech service. No real patient data, payer transmissions, bookings or payments.</p></div>
         {notice&&<div className={styles.feedback} role="status">{notice}</div>}
         {view==="overview"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>PRACTICE OVERVIEW</p><h1>Operations dashboard</h1><p>Manage the work behind each encounter.</p></div><span className={styles.date}>December 25, 2026 · Sample date</span></div>

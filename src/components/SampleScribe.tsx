@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
+import PracticeDictation from "./PracticeDictation";
 import {useState} from "react";
 import {buildSampleScribeNote, scribeEncounters} from "@/lib/sample-scribe";
 import styles from "./ClinicWorkspace.module.css";
 
 export default function SampleScribe(){
+ const [mode,setMode]=useState<"voice"|"scenario">("voice");
  const [id,setId]=useState(scribeEncounters[0].id);
  const encounter=scribeEncounters.find(item=>item.id===id)!;
  const [selected,setSelected]=useState<string[]>(encounter.statements.map(item=>item.id));
@@ -16,7 +18,8 @@ export default function SampleScribe(){
  return <>
   <div className={styles.heading}><div><p className={styles.kicker}>CLINICAL DOCUMENTATION</p><h1>Clinical Scribe</h1><p>Organize documented observations into a structured, unsigned encounter note.</p></div><span className={styles.status+" "+styles.amber}>Sample records only</span></div>
   <div className={styles.feedback}>For real patient documentation and voice dictation, <Link href="/clinical-scribe"><strong>open Clinical staff access →</strong></Link>. Clinical entry remains locked pending approved hosting and services.</div>
-  <div className={styles.scribeGrid}>
+  <div className={styles.scribeMode} role="group" aria-label="Scribe mode"><button className={mode==="voice"?styles.modeSelected:""} aria-pressed={mode==="voice"} onClick={()=>setMode("voice")}>Voice dictation</button><button className={mode==="scenario"?styles.modeSelected:""} aria-pressed={mode==="scenario"} onClick={()=>setMode("scenario")}>Sample encounters</button></div>
+  {mode==="voice"?<PracticeDictation/>:<div className={styles.scribeGrid}>
    <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Encounter details</h2><p>Choose a fictional visit and its documented statements.</p></div><span className={styles.status+" "+styles.slate}>{encounter.id}</span></div>
     <label className={styles.scribeLabel} htmlFor="sample-scribe-visit">Sample encounter</label><select id="sample-scribe-visit" className={styles.scribeSelect} value={id} onChange={e=>choose(e.target.value)}>{scribeEncounters.map(item=><option key={item.id} value={item.id}>{item.specialty} — {item.title}</option>)}</select>
     <h3>Source statements</h3><p className={styles.muted}>Select only the statements to include. Unrecorded sections are marked as missing.</p>
@@ -32,6 +35,6 @@ export default function SampleScribe(){
      </>:<div className={styles.scribeEmpty}><span aria-hidden="true">≡</span><h3>No draft yet</h3><p>Generate a note from the selected source statements.</p></div>}
     <p className={styles.muted}>No clinical diagnosis, order, signature, billing code or claim is generated from this workspace.</p>
    </section>
-  </div>
+  </div>}
  </>;
 }
