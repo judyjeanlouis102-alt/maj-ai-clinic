@@ -5,7 +5,7 @@ import { isIsolatedRehearsal } from "@/lib/release-mode";
 const modules = [
   {title:"Clinical Scribe", copy:"Organize encounter statements into unsigned SOAP drafts and review missing documentation before clinical approval.", items:["Structured SOAP notes","Documentation review"], icon:"doc", key:"scribe"},
   {title:"Revenue cycle", copy:"Review professional claims, identify potential denials and prepare evidence for professional approval.", items:["Claim review & payer rules","Reimbursement & appeals"], icon:"claim", key:"claims"},
-  {title:"Practice operations", copy:"Coordinate the work behind every visit, from appointment schedules to patient-facing care workflows.", items:["Appointment workflow","Virtual care integration roadmap"], icon:"calendar", key:"schedule"},
+  {title:"Practice operations", copy:"Coordinate the work behind every visit, from appointment schedules to patient-facing care workflows.", items:["Appointment workflow","Telehealth workspace"], icon:"calendar", key:"schedule"},
 ];
 
 export default function LandingPage() {
@@ -15,7 +15,7 @@ export default function LandingPage() {
     <header className={styles.header}>
       <nav className={styles.nav} aria-label="Main navigation">
         <Link href="/" className={styles.brand} aria-label="MAJClinic home"><span className={styles.brandMark} aria-hidden="true">M<span>+</span></span><span>MAJ<span className={styles.brandLight}>Clinic</span><small>MAJ HEALTH GROUP</small></span></Link>
-        <div className={styles.navLinks}><a href="#platform">Platform</a><Link href={rehearsal?entry:"/workspace?view=scribe"}>Scribe</Link><a href="#workflow">Workflow</a><a href="#availability">Availability</a></div>
+        <div className={styles.navLinks}><a href="#platform">Platform</a><Link href={rehearsal?entry:"/workspace?view=scribe"}>Scribe</Link><Link href={rehearsal?entry:"/workspace?view=telehealth"}>Telehealth</Link><a href="#workflow">Workflow</a><a href="#availability">Availability</a></div>
         <Link href={entry} className={styles.navButton}>{rehearsal?"Staff sign in":"Open workspace"} <span aria-hidden="true">↗</span></Link>
       </nav>
     </header>
@@ -25,7 +25,7 @@ export default function LandingPage() {
           <p className={styles.eyebrow}>CLINICAL OPERATIONS & REVENUE CYCLE</p>
           <h1>Medicine first.<br/><em>Operations,<br className={styles.desktopBreak}/> in sync.</em></h1>
           <p className={styles.lead}>A unified workspace for clinical documentation, practice operations and the financial lifecycle of care.</p>
-          <div className={styles.actions}><Link href={entry} className={styles.primary}>{rehearsal?"Enter workspace":"Explore workspace"} <span aria-hidden="true">→</span></Link><Link href={rehearsal?entry:"/workspace?view=scribe"} className={styles.secondary}>Open Scribe</Link></div>
+          <div className={styles.actions}><Link href={entry} className={styles.primary}>{rehearsal?"Enter workspace":"Explore workspace"} <span aria-hidden="true">→</span></Link><Link href={rehearsal?entry:"/workspace?view=scribe"} className={styles.secondary}>Open Scribe</Link><Link href={rehearsal?entry:"/workspace?view=telehealth"} className={styles.secondary}>Open Telehealth</Link></div>
           <p className={styles.heroNotice}>Workspace access is available with sample records. Live clinical and insurance connections remain pending.</p>
         </div>
         <div className={styles.product} aria-label="Illustration of the sample-record workspace">
@@ -34,7 +34,7 @@ export default function LandingPage() {
             <aside className={styles.productNav} aria-hidden="true">
               <span className={styles.productLogo}>M<span>+</span></span>
               <span className={styles.productNavHeading}>WORKSPACE</span>
-              <strong>◈ &nbsp; Overview</strong><span>✎ &nbsp; Scribe</span><span>▤ &nbsp; Claims</span><span>▦ &nbsp; Schedule</span><span>≡ &nbsp; Documentation</span><span>↗ &nbsp; Payments</span>
+              <strong>◈ &nbsp; Overview</strong><span>✎ &nbsp; Scribe</span><span>▤ &nbsp; Claims</span><span>▦ &nbsp; Schedule</span><span>▣ &nbsp; Telehealth</span><span>≡ &nbsp; Documentation</span><span>↗ &nbsp; Payments</span>
               <div className={styles.productNavBottom}><span className={styles.avatar}>MC</span><div>Practice team<small>Workspace</small></div></div>
             </aside>
             <div className={styles.productMain}>

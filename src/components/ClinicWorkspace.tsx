@@ -8,15 +8,22 @@ import {
 } from "@/lib/workspace-sample";
 import styles from "./ClinicWorkspace.module.css";
 import SampleScribe from "./SampleScribe";
+import PracticeTelehealth from "./PracticeTelehealth";
+import {InsurancePractice,AuthorizationPractice,LabsPractice} from "./PracticeAncillary";
 
-type View = "overview"|"scribe"|"claims"|"schedule"|"documentation"|"payments";
+type View = "overview"|"scribe"|"claims"|"schedule"|"telehealth"|"authorization"|"insurance"|"labs"|"documentation"|"payments"|"recovery";
 const tabs: {id:View;label:string;icon:string}[] = [
   {id:"overview",label:"Overview",icon:"◈"},
   {id:"scribe",label:"Scribe",icon:"✎"},
-  {id:"claims",label:"Claims",icon:"▤"},
   {id:"schedule",label:"Schedule",icon:"▦"},
+  {id:"telehealth",label:"Telehealth",icon:"▣"},
   {id:"documentation",label:"Documentation",icon:"≡"},
-  {id:"payments",label:"Payments",icon:"↗"},
+  {id:"labs",label:"Labs",icon:"⊞"},
+  {id:"claims",label:"Claims",icon:"▤"},
+  {id:"authorization",label:"Prior authorization",icon:"✓"},
+  {id:"insurance",label:"Insurance network",icon:"◎"},
+  {id:"recovery",label:"Denial recovery",icon:"↺"},
+  {id:"payments",label:"Billing & payments",icon:"↗"},
 ];
 const initialClaims = () => Object.fromEntries(sampleClaims.map(c=>[c.id,"Unreviewed"])) as Record<SampleClaimId,ClaimStatus>;
 const initialVisits = () => Object.fromEntries(sampleVisits.map(v=>[v.id,"Scheduled"])) as Record<SampleVisitId,VisitStatus>;
@@ -41,7 +48,8 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
   const pending=Object.values(claims).filter(s=>s==="Unreviewed").length;
   const blocked=Object.values(claims).filter(s=>s==="Needs resolution").length;
   const visitCount=Object.values(visits).filter(s=>s!=="Completed").length;
-  const go=(next:View)=>{setView(next);setNotice("");};
+  const go=(next:View)=>{setView(next);setNotice("");window.history.replaceState(null,"","/workspace?view="+next);};
+  const updateVisit=(id:SampleVisitId,expected:VisitStatus)=>{setVisits(old=>old[id]===expected?{...old,[id]:nextSampleVisitStatus(expected)}:old);setNotice("Sample visit status updated. No live appointment or message was sent.");};
   const openClaim=(id:SampleClaimId)=>{setSelected(id);go("claims");};
   const runChecks=()=>{const status=reviewStatus(selected);setClaims(current=>({...current,[selected]:status}));setNotice(status==="Checks passed"?"Sample checks passed. Review the findings before acknowledging.":"Sample claim is blocked or requires review. Resolve the findings before approval.");};
   const markReviewed=()=>{const status=acknowledgeSampleClaim(selected,claims[selected]);setClaims(current=>({...current,[selected]:status}));if(status==="Reviewed")setNotice("Marked reviewed in this sample workspace. Nothing was transmitted.");};
@@ -57,7 +65,7 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
     <div className={styles.content}>
       <header className={styles.topbar}><div><Link href="/">MAJClinic</Link><span> / {tabs.find(t=>t.id===view)?.label}</span></div><button onClick={reset} className={styles.outlineButton}>Reset sample records</button></header>
       <div className={styles.main}>
-        <div className={styles.safety}><span aria-hidden="true">ⓘ</span><p><strong>Sample-record workspace.</strong> Sample changes stay in this browser session. Practice voice may use the browser speech service. No real patient data, payer transmissions, bookings or payments.</p></div>
+        <div className={styles.safety}><span aria-hidden="true">ⓘ</span><p><strong>Sample-record workspace.</strong> Sample changes stay in this browser session. Practice voice may use the browser speech service. No real patient data, payer transmissions, bookings, video calls or payments.</p></div>
         {notice&&<div className={styles.feedback} role="status">{notice}</div>}
         {view==="overview"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>PRACTICE OVERVIEW</p><h1>Operations dashboard</h1><p>Manage the work behind each encounter.</p></div><span className={styles.date}>December 25, 2026 · Sample date</span></div>
@@ -67,10 +75,15 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
             <button onClick={()=>go("schedule")}><span>Open appointments</span><strong>{visitCount}</strong><small>View schedule →</small></button>
             <button onClick={()=>go("payments")}><span>Potential underpayment</span><strong>{money(payment.result.varianceCents??0)}</strong><small>Review reconciliation →</small></button>
           </div>
+          <div className={styles.moduleCards}>{[["scribe","Clinical Scribe","Type or dictate notes"],["telehealth","Telehealth","Virtual visit workflow"],["schedule","Appointment scheduling","Manage sample visits"],["insurance","Insurance network","Payer families and verification"],["authorization","Prior authorization","Readiness and evidence review"],["recovery","Denial recovery","Review sample appeals"]].map(([v,title,desc])=><button key={v} onClick={()=>go(v as View)}><strong>{title}</strong><small>{desc} →</small></button>)}</div>
           <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Claims work queue</h2><p>{reviewed} of {sampleClaims.length} sample claims acknowledged after checks.</p></div><button className={styles.primary} onClick={()=>go("claims")}>Open claims</button></div>{queue(true)}</section>
           <div className={styles.twoColumns}><section className={styles.panel}><h2>Today&apos;s schedule</h2><p className={styles.muted}>Fictional appointments</p>{sampleVisits.map(v=><div className={styles.listRow} key={v.id}><div><strong>{v.time} · {v.service}</strong><small>{v.method} · {v.id}</small></div><Status status={visits[v.id]} tone={visits[v.id]==="Completed"?"green":"slate"}/></div>)}<button className={styles.textButton} onClick={()=>go("schedule")}>Manage sample schedule →</button></section><section className={styles.panel}><h2>Documentation review</h2><p className={styles.muted}>{docs.length} of {documentationItems.length} items reviewed.</p><div className={styles.progress}><div style={{width:(docs.length/documentationItems.length*100)+"%"}}/></div>{documentationItems.map(item=><div className={styles.listRow} key={item}><span>{item}</span><Status status={docs.includes(item)?"Reviewed":"Pending"} tone={docs.includes(item)?"green":"slate"}/></div>)}<button className={styles.textButton} onClick={()=>go("documentation")}>Open documentation →</button><button className={styles.textButton} onClick={()=>go("scribe")}>Open Clinical Scribe →</button></section></div>
         </>}
         {view==="scribe"&&<SampleScribe key={scribeReset}/>}
+        {view==="telehealth"&&<PracticeTelehealth key={scribeReset} visits={visits} onCheckIn={id=>updateVisit(id,"Scheduled")} onComplete={id=>updateVisit(id,"Checked in")} onScribe={()=>go("scribe")} onSchedule={()=>go("schedule")}/>}
+        {view==="insurance"&&<InsurancePractice/>}
+        {view==="authorization"&&<AuthorizationPractice onOpen={()=>openClaim("CLM-002")}/>}
+        {view==="labs"&&<LabsPractice/>}
         {view==="claims"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>REVENUE CYCLE</p><h1>Claims workspace</h1><p>Review sample claim evidence and identify potential issues.</p></div></div>
           <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Work queue</h2><p>Six fictional claims; no insurer records.</p></div><label className={styles.filter}><span>Filter status</span><select aria-label="Filter claim status" value={filter} onChange={e=>setFilter(e.target.value)}>{["all","Unreviewed","Needs resolution","Checks passed","Reviewed"].map(option=><option value={option} key={option}>{option==="all"?"All claims":option}</option>)}</select></label></div>{queue()}</section>
@@ -83,12 +96,16 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
         </>}
         {view==="schedule"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>PRACTICE OPERATIONS</p><h1>Appointment schedule</h1><p>Work through fictional appointment statuses.</p></div><span className={styles.date}>December 25, 2026 · Sample date</span></div>
-          <section className={styles.panel}><h2>Today&apos;s appointments</h2><p className={styles.muted}>No notifications or bookings are sent.</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Time</th><th>Visit</th><th>Service</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>{sampleVisits.map(v=><tr key={v.id}><td><strong>{v.time}</strong></td><td>{v.id}</td><td>{v.service}</td><td>{v.method}</td><td><Status status={visits[v.id]} tone={visits[v.id]==="Completed"?"green":"slate"}/></td><td><button className={styles.outlineButton} disabled={visits[v.id]==="Completed"} aria-label={(visits[v.id]==="Scheduled"?"Check in ":"Complete ")+v.id} onClick={()=>{setVisits(old=>({...old,[v.id]:nextSampleVisitStatus(old[v.id])}));setNotice("Sample visit status updated. No appointment or message was sent.");}}>{visits[v.id]==="Scheduled"?"Check in":visits[v.id]==="Checked in"?"Complete":"Completed"}</button></td></tr>)}</tbody></table></div></section>
-          <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Virtual care & scheduling connections</h2><p>Live provider calendars and telehealth connections require verified clinic access.</p></div><Status status="Not connected" tone="amber"/></div></section>
+          <section className={styles.panel}><h2>Today&apos;s appointments</h2><p className={styles.muted}>No notifications or bookings are sent.</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Time</th><th>Visit</th><th>Service</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>{sampleVisits.map(v=><tr key={v.id}><td><strong>{v.time}</strong></td><td>{v.id}</td><td>{v.service}</td><td>{v.method}</td><td><Status status={visits[v.id]} tone={visits[v.id]==="Completed"?"green":"slate"}/></td><td>{v.method==="Virtual"?<button className={styles.outlineButton} onClick={()=>go("telehealth")}>Open Telehealth</button>:<button className={styles.outlineButton} disabled={visits[v.id]==="Completed"} aria-label={(visits[v.id]==="Scheduled"?"Check in ":"Complete ")+v.id} onClick={()=>updateVisit(v.id,visits[v.id])}>{visits[v.id]==="Scheduled"?"Check in":visits[v.id]==="Checked in"?"Complete":"Completed"}</button>}</td></tr>)}</tbody></table></div></section>
+          <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Virtual care & scheduling connections</h2><p>Live provider calendars and telehealth connections require verified clinic access.</p></div><Status status="Not connected" tone="amber"/></div><button className={styles.primary} onClick={()=>go("telehealth")}>Open Telehealth workspace</button></section>
         </>}
         {view==="documentation"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>CLINICAL DOCUMENTATION</p><h1>Encounter review</h1><p>Organize a fictional chart review without entering clinical information.</p></div></div>
           <section className={styles.panel}><h2>ENC-001 · Documentation checklist</h2><p className={styles.muted}>A sample encounter. This checklist is not proof of clinical documentation.</p><div className={styles.progress}><div style={{width:(docs.length/documentationItems.length*100)+"%"}}/></div><p>{docs.length} of {documentationItems.length} reviewed</p><div className={styles.checklist}>{documentationItems.map(item=><label key={item}><input type="checkbox" checked={docs.includes(item)} onChange={e=>setDocs(old=>e.target.checked?[...old,item]:old.filter(x=>x!==item))}/><span>{item}</span><Status status={docs.includes(item)?"Reviewed":"Pending"} tone={docs.includes(item)?"green":"slate"}/></label>)}</div><p className={styles.muted}>A checklist acknowledgment does not change or approve a claim.</p><button className={styles.primary} onClick={()=>go("claims")}>Review related claims</button><button className={styles.outlineButton} onClick={()=>go("scribe")}>Open Clinical Scribe</button></section>
+        </>}
+        {view==="recovery"&&<>
+          <div className={styles.heading}><div><p className={styles.kicker}>REVENUE CYCLE</p><h1>Denial recovery</h1><p>Review a fictional denial and prepare an unsigned appeal for professional review.</p></div><Status status="Sample only" tone="amber"/></div>
+          <section className={styles.panel}><h2>Illustrative documentation denial</h2><p className={styles.muted}>No actual payer decision, recovery or submission.</p><button className={styles.primary} onClick={()=>setShowAppeal(x=>!x)}>{showAppeal?"Hide appeal draft":"Prepare sample appeal"}</button>{showAppeal&&<div className={styles.appeal}><h3>Appeal draft</h3><p>Fictional deadline: {payment.appeal.deadline??"Unknown"}</p><pre>{payment.appeal.draft}</pre><p>{payment.appeal.note}</p></div>}<div className={styles.actions}><button className={styles.outlineButton} onClick={()=>go("claims")}>Open denial and claim checks</button><button className={styles.outlineButton} onClick={()=>go("payments")}>Review reimbursement</button></div></section>
         </>}
         {view==="payments"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>PAYMENT RECONCILIATION</p><h1>Reimbursement review</h1><p>Compare a fictional remittance with a fictional contract rate.</p></div></div>

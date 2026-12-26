@@ -34,7 +34,8 @@ export async function middleware(req: NextRequest) {
       {status:503,headers:{"Cache-Control":"no-store"}}
     );
     if (segment === "login" || protectedPages.has(segment)) {
-      return NextResponse.redirect(new URL(segment === "scribe" ? "/workspace?view=scribe" : "/workspace",req.url),307);
+      const publicViews:Record<string,string>={scribe:"scribe",claims:"claims",risk:"authorization",labs:"labs",scheduling:"schedule",telehealth:"telehealth",insurance:"insurance",billing:"payments"};
+      return NextResponse.redirect(new URL(publicViews[segment] ? "/workspace?view="+publicViews[segment] : "/workspace",req.url),307);
     }
     return NextResponse.next();
   }

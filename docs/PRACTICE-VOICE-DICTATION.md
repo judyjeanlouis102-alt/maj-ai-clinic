@@ -54,3 +54,18 @@ There is no clinical completeness validation or medical necessity determination.
 
 Reference: MDN SpeechRecognition https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition
 and processLocally https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition/processLocally.
+
+The note editor has explicit Type notes and Record voice modes. In typing
+mode, acknowledge fictional-only use and open a blank SOAP draft, or type
+a narrative and generate a draft. Switching input methods preserves the
+in-memory note, and new dictation can be added without replacing typed text.
+Export before leaving the Scribe workspace. No patient record is created.
+
+The Telehealth tab shares the fictional appointment state with Schedule.
+It supports check-in, readiness checks, a local rehearsal room and completion,
+with a Scribe handoff. Optional camera/microphone device testing only previews
+the user's own devices locally, after an explicit click and browser permission.
+No media is recorded or transmitted; tracks stop when the preview ends or
+the component/page leaves. No real video session or appointment is created.
+The public legacy routes are redirected to their corresponding sample module;
+actual clinical and payer backend approval guards are unchanged.

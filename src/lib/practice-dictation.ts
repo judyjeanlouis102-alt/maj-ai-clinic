@@ -151,6 +151,7 @@ export function formattedPracticeExport(note:VoiceNote,templateId:string,unassig
 /** Only merge clearly separate new recordings. Editing earlier source text
  * requires an explicit rebuild, never an implicit overwrite of note edits. */
 export function appendedPracticeSource(previous:string,next:string){
+ if(!previous.trim())return next.trim()?next:null;
  const prefix=previous.trim()+segmentDivider;
  return previous.trim()&&next.startsWith(prefix)&&next.slice(prefix.length).trim()?next.slice(prefix.length):null;
 }

@@ -109,3 +109,14 @@ test('new full encounter recording cannot inherit a prior explicit section and e
  assert.equal(appendedPracticeSource(first,'Changed earlier source.'),null);
  assert.equal(suggestNarrativeSection('Patient reports cough and recorded temperature is 98.6.'),null);
 });
+
+test('initial dictation can be merged into a clinician-typed blank-source SOAP draft',()=>{
+ const prior={...emptyVoiceNote(),Subjective:'Typed fictional history.'};
+ const source=appendDictationSegment('','Recorded fictional temperature.','Objective').text;
+ const delta=appendedPracticeSource('',source);
+ assert.equal(delta,source);
+ const merged=mergePracticeDraft(prior,'',delta);
+ assert.equal(merged.note.Subjective,prior.Subjective);
+ assert.equal(merged.note.Objective,'Recorded fictional temperature.');
+ assert.equal(appendedPracticeSource('','  '),null);
+});

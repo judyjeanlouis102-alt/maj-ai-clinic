@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {appendDictationSegment,appendedPracticeSource,mergePracticeDraft,segmentDivider,documentationProgress,formattedPracticeExport,getPracticeTemplate,MAX_TRANSCRIPT,noteSections,organizePracticeNarrative,practiceScript,practiceTemplates,readSpeechResults,speechErrorMessage,type SpeechResultEventLike,type VoiceNote,type VoiceSection,type VoiceTarget,type PracticeTemplateId} from "@/lib/practice-dictation";
+import {appendDictationSegment,appendedPracticeSource,mergePracticeDraft,segmentDivider,emptyVoiceNote,documentationProgress,formattedPracticeExport,getPracticeTemplate,MAX_TRANSCRIPT,noteSections,organizePracticeNarrative,practiceScript,practiceTemplates,readSpeechResults,speechErrorMessage,type SpeechResultEventLike,type VoiceNote,type VoiceSection,type VoiceTarget,type PracticeTemplateId} from "@/lib/practice-dictation";
 import styles from "./ClinicWorkspace.module.css";
 
 interface SpeechEngine {
@@ -39,6 +39,7 @@ async function downloadPDF(text:string){
 
 export default function PracticeDictation(){
  const [supported,setSupported]=useState<boolean|null>(null),[local,setLocal]=useState<LocalStatus>("checking");
+ const [entry,setEntry]=useState<"voice"|"typed">("voice");
  const [mode,setMode]=useState<"browser"|"local">("browser"),[consent,setConsent]=useState(false),[browserConsent,setBrowserConsent]=useState(false);
  const [stage,setStage]=useState<Stage>("idle"),[elapsed,setElapsed]=useState(0),[message,setMessage]=useState(""),[transcript,setTranscript]=useState(""),[interim,setInterim]=useState("");
  const [target,setTarget]=useState<VoiceTarget>("All sections"),[templateId,setTemplateId]=useState<PracticeTemplateId>("follow-up");
@@ -86,6 +87,11 @@ export default function PracticeDictation(){
     setMessage(formatted.unassigned?"Draft generated. Review suggested placements and assign unclear text.":"Unsigned fictional SOAP draft generated. Review all sections.");
    }catch(e){setMessage(e instanceof Error?e.message:"Please review your fictional transcript.");}
  }
+ function blankNote(){
+   if(!consent||active)return;
+   if(note||transcript.trim()){setMessage("A draft or transcript already exists. Clear it first to start a blank note.");return;}
+   setNote(emptyVoiceNote());setGeneratedSource(transcript);setUnassigned("");setSuggestions([]);setReviewed(false);markEdited();setMessage("Blank SOAP draft opened. Type directly into the four note sections.");
+ }
  function generate(){if(!consent||active||!transcript.trim())return;if(editedRef.current&&!confirmRebuild){setConfirmRebuild(true);setMessage("Rebuilding from the transcript replaces your manual edits. Choose Rebuild and replace only if intended.");return;}generateFrom(transcript);}
  async function prepareLocal(){
   const ctor=getEngine();if(!ctor?.install)return;setLocal("downloading");setMessage("Preparing the browser's on-device English speech pack…");
@@ -117,7 +123,7 @@ export default function PracticeDictation(){
  const progress=note?documentationProgress(note,unassigned):null,stale=!!note&&generatedSource!==transcript;
  const micAllowed=supported===true&&consent&&(mode==="local"?local==="available":browserConsent);
  const exportText=()=>note?formattedPracticeExport(note,templateId,unassigned,reviewed&&!stale):"";
- const exportReady=!!note&&consent&&!active&&!stale;
+ const exportReady=!!note&&consent&&!active&&!stale&&!!(progress?.filled||unassigned.trim());
  return <>
  <div className={styles.scribeTemplateBar}>
   <div><label className={styles.scribeLabel} htmlFor="practice-template">Encounter template</label><select id="practice-template" className={styles.dictationSelect} value={templateId} disabled={active} onChange={e=>{setTemplateId(e.target.value as PracticeTemplateId);setReviewed(false);}}>{practiceTemplates.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
@@ -126,10 +132,12 @@ export default function PracticeDictation(){
  </div>
  <div className={styles.scribeGrid}>
   <section className={styles.panel} aria-label="Practice voice dictation">
-   <div className={styles.panelHeader}><div><h2>Voice dictation</h2><p>Record an entire encounter or dictate to a selected section.</p></div><span className={styles.status+" "+styles.amber}>Fictional practice</span></div>
+   <div className={styles.panelHeader}><div><h2>{entry==="voice"?"Voice dictation":"Type encounter notes"}</h2><p>Write notes yourself or record speech, then review an editable SOAP draft.</p></div><span className={styles.status+" "+styles.amber}>Fictional practice</span></div>
    <div className={styles.dictationWarning}><strong>Do not use real patient information.</strong><p>Only dictate fictional practice encounters. No recording or note is saved to MAJClinic. Browser voice may send audio to its speech provider; it is not approved for patient records.</p></div>
    <label className={styles.dictationCheck}><input type="checkbox" checked={consent} onChange={e=>changeConsent(e.target.checked)}/><span>I will use only fictional information, with no patient identifiers.</span></label>
-   <label className={styles.scribeLabel} htmlFor="dictation-mode">Speech recognition</label>
+   <div className={styles.captureTargets} role="group" aria-label="Note input method"><button className={entry==="typed"?styles.captureSelected:""} aria-pressed={entry==="typed"} disabled={active} onClick={()=>{setEntry("typed");setMessage("");}}>Type notes</button><button className={entry==="voice"?styles.captureSelected:""} aria-pressed={entry==="voice"} disabled={active} onClick={()=>{setEntry("voice");setMessage("");}}>Record voice</button></div>
+   {entry==="typed"&&<div className={styles.typedOptions}><h3>Start with a blank SOAP note</h3><p className={styles.muted}>Write directly in Subjective, Objective, Assessment and Plan, or type a complete fictional encounter below and generate a draft.</p><button className={styles.primary} disabled={!consent||active||!!note||!!transcript.trim()} onClick={blankNote}>Start blank SOAP note</button></div>}
+   {entry==="voice"&&<><label className={styles.scribeLabel} htmlFor="dictation-mode">Speech recognition</label>
    <select id="dictation-mode" className={styles.dictationSelect} value={mode} disabled={active} onChange={e=>{setMode(e.target.value as "browser"|"local");setMessage("");}}>
     <option value="browser">Browser voice (online service may be used)</option><option value="local" disabled={local==="unavailable"||local==="checking"}>On-device voice {local==="available"?"(ready)":local==="unavailable"?"(unavailable)":""}</option>
    </select>
@@ -143,20 +151,20 @@ export default function PracticeDictation(){
     </button>
     <div className={styles.micStatus}><strong>{stage==="listening"?"Listening now":stage==="starting"?"Waiting for microphone":stage==="stopping"?"Finishing dictation":"Microphone off"}</strong><p>{active?"Recording · "+String(Math.floor(elapsed/60)).padStart(2,"0")+":"+String(elapsed%60).padStart(2,"0")+" / 01:30":micAllowed?"Ready to dictate.":("Acknowledge the notices to enable recording.")}</p>{stage==="listening"&&<div className={styles.micMeter} aria-hidden="true">{[1,2,3,4,5,6,7,8].map(i=><span key={i} style={{animationDelay:i*0.11+"s"}}/>)}</div>}</div>
    </div>
-   {supported===false&&<p className={styles.dictationWarning}>Voice recognition is not supported in this browser. Use Chrome or your device keyboard microphone in the transcript field.</p>}
-   <div className={styles.dictationSettings}><label className={styles.dictationCheck}><input type="checkbox" checked={autoDraft} disabled={active} onChange={e=>setAutoDraft(e.target.checked)}/>Generate draft automatically when recording ends</label><label className={styles.dictationCheck}><input type="checkbox" checked={smart} disabled={active} onChange={e=>{setSmart(e.target.checked);setReviewed(false);}}/>Suggest SOAP placement for clearly worded narrative</label></div>
+   {supported===false&&<p className={styles.dictationWarning}>Voice recognition is not supported in this browser. Use Chrome or your device keyboard microphone in the transcript field.</p>}</>}
+   <div className={styles.dictationSettings}>{entry==="voice"&&<label className={styles.dictationCheck}><input type="checkbox" checked={autoDraft} disabled={active} onChange={e=>setAutoDraft(e.target.checked)}/>Generate draft automatically when recording ends</label>}<label className={styles.dictationCheck}><input type="checkbox" checked={smart} disabled={active} onChange={e=>{setSmart(e.target.checked);setReviewed(false);}}/>Suggest SOAP placement for clearly worded narrative</label></div>
    {message&&<div className={styles.feedback} role="status">{message}</div>}
-   <div className={styles.transcriptHeading}><label className={styles.scribeLabel} htmlFor="practice-transcript">Fictional transcript</label>{target!=="All sections"&&<button className={styles.textButton} disabled={!consent||active} onClick={insertHeading}>Insert {target} heading</button>}</div>
-   <textarea className={styles.dictationText} id="practice-transcript" placeholder="Your dictated text appears here. You can also type a fictional encounter." value={transcript} disabled={!consent||active} maxLength={MAX_TRANSCRIPT} onChange={e=>changeTranscript(e.target.value)} rows={8}/>
+   <div className={styles.transcriptHeading}><label className={styles.scribeLabel} htmlFor="practice-transcript">{entry==="typed"?"Typed fictional encounter":"Fictional transcript"}</label>{target!=="All sections"&&<button className={styles.textButton} disabled={!consent||active} onClick={insertHeading}>Insert {target} heading</button>}</div>
+   <textarea className={styles.dictationText} id="practice-transcript" placeholder={entry==="typed"?"Type a fictional encounter here, then generate SOAP.":"Your dictated text appears here. You can also type a fictional encounter."} value={transcript} disabled={!consent||active} maxLength={MAX_TRANSCRIPT} onChange={e=>changeTranscript(e.target.value)} rows={8}/>
    {interim&&<p className={styles.interim} aria-live="polite">Hearing: {interim}</p>}
    <div className={styles.dictationCount}>{transcript.length.toLocaleString()} / {MAX_TRANSCRIPT.toLocaleString()} characters</div>
    <details className={styles.dictationHelp}><summary>Fictional examples and speech tips</summary><p>Say each heading before its facts, or select one section and record directly. Review recognized words before exporting.</p><blockquote>{practiceScript}</blockquote><div className={styles.actions}><button className={styles.outlineButton} disabled={!consent||active} onClick={()=>{changeTranscript(practiceScript);setTarget("All sections");setMessage("Fictional example loaded.");}}>Load structured example</button><button className={styles.outlineButton} disabled={!consent||active} onClick={()=>{changeTranscript("Fictional patient reports occasional headache. Patient denies nausea. Recorded temperature is 98.6 degrees Fahrenheit. Clinician assesses headache. Clinician plans follow-up next week.");setTarget("All sections");setMessage("Fictional narrative loaded. Generate the draft and review suggested placements.");}}>Load narrative example</button></div></details>
    <div className={styles.actions}><button className={styles.primary} disabled={!consent||active||!transcript.trim()} onClick={generate}>{confirmRebuild?"Rebuild and replace edits":stale?"Rebuild SOAP note":"Generate SOAP note"}</button>{confirmRebuild&&<button className={styles.outlineButton} onClick={()=>setConfirmRebuild(false)}>Keep my edits</button>}<button className={styles.outlineButton} disabled={!consent&&!transcript} onClick={clear}>Clear dictation</button></div>
-   <p className={styles.muted}>No paid API. The transcript stays in this workspace&apos;s memory; browser voice may use the browser speech provider.</p>
+   <p className={styles.muted}>No paid API. The draft stays in this workspace&apos;s memory; export it before leaving Scribe. Browser voice may use the browser speech provider.</p>
   </section>
   <section className={styles.panel} aria-label="Fictional SOAP note">
    <div className={styles.panelHeader}><div><h2>SOAP note</h2><p>{template.label} · Editable unsigned draft</p></div><span className={styles.status+" "+styles[reviewed?"green":"slate"]}>{reviewed?"Practice reviewed":"Unsigned"}</span></div>
-   {!note?<div className={styles.scribeEmpty}><span aria-hidden="true">≡</span><h3>No draft yet</h3><p>Record or enter fictional notes. The draft will appear here.</p></div>:<>
+   {!note?<div className={styles.scribeEmpty}><span aria-hidden="true">≡</span><h3>No draft yet</h3><p>Choose Type notes to start a blank SOAP note, or record and generate a draft.</p></div>:<>
     {stale&&<div className={styles.dictationWarning}><strong>Transcript changed.</strong><p>Your existing {edited?"edited ":""}draft is preserved. {appendedPracticeSource(generatedSource,transcript)?"Append new dictation without replacing your edits, or rebuild from the entire transcript.":"Rebuild to include the changed source before review or export."}</p>{appendedPracticeSource(generatedSource,transcript)&&<button className={styles.outlineButton} disabled={active} onClick={()=>appendToDraft(transcript)}>Append new dictation, keep edits</button>}</div>}
     <div className={styles.scribeProgress}><div><strong>{progress!.filled} of 4 sections documented</strong><span>{progress!.words} words</span></div><div className={styles.progress} role="progressbar" aria-label="SOAP sections documented" aria-valuemin={0} aria-valuemax={4} aria-valuenow={progress!.filled}><div style={{width:progress!.filled/4*100+"%"}}/></div><div className={styles.scribeProgressSections}>{noteSections.map(k=><span key={k} className={styles.status+" "+styles[note[k].trim()?"green":"amber"]}>{note[k].trim()?"✓ ":"– "}{k}</span>)}</div></div>
     {suggestions.length>0&&<details className={styles.dictationHelp}><summary>{suggestions.length} suggested narrative placement{suggestions.length===1?"":"s"} — review</summary><p>These are verbatim source statements, not diagnoses or new facts. Verify their placement and edit the note.</p>{suggestions.map((s,i)=><div className={styles.suggestionRow} key={i}><strong>{s.section}</strong><span>{s.text}</span></div>)}</details>}
