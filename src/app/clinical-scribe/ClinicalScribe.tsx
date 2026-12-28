@@ -3,6 +3,7 @@ import {useState,useRef,useEffect} from "react";
 import type {NoteSections} from "@/lib/clinical-note";
 import {emptyNote,sections} from "@/lib/clinical-note";
 import styles from "./scribe.module.css";
+import ClinicalRefills from "./ClinicalRefills";
 import LocalClinicalDictation from "./LocalClinicalDictation";
 import {doxyProviderPortal,type VisitStatus} from "@/lib/clinical-visit";
 
@@ -16,6 +17,7 @@ async function api(body:Record<string,unknown>){
  const data=await res.json();if(!res.ok)throw new Error(data.error||"Request unavailable.");return data;
 }
 export default function ClinicalScribe(){
+ const [refills,setRefills]=useState(false);
  const [stage,setStage]=useState<"signin"|"mfa"|"work">("signin");
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[code,setCode]=useState("");
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
@@ -34,7 +36,7 @@ export default function ClinicalScribe(){
  function clearAudio(){recordingToken.current++;discard.current=true;if(timer.current)clearTimeout(timer.current);if(recorder.current?.state==="recording")recorder.current.stop();stream.current?.getTracks().forEach(t=>t.stop());setRecording(false);setAudio(null);setTranscript("");setConsent(false);}
  function resetNote(){setNote(emptyNote());setReviewed(false);requestId.current="";clearAudio();}
  async function run(action:()=>Promise<void>){setBusy(true);setMessage("");try{await action();}catch(e){setMessage(e instanceof Error?e.message:"Request unavailable.");}finally{setBusy(false);}}
- async function load(){const result=await api({action:"encounters"});setRole(result.role==="billing"?"billing":"clinician");setHandoffs(result.handoffs||[]);setEncounters(result.encounters||[]);setDictation(result.dictation===true);setLocalDictation(result.localDictation===true);setTelehealth(result.telehealth===true);setBillingHandoff(result.billingHandoff===true);setStage("work");}
+ async function load(){const result=await api({action:"encounters"});setRole(result.role==="billing"?"billing":"clinician");setHandoffs(result.handoffs||[]);setEncounters(result.encounters||[]);setDictation(result.dictation===true);setLocalDictation(result.localDictation===true);setTelehealth(result.telehealth===true);setBillingHandoff(result.billingHandoff===true);setRefills(result.refills===true);setStage("work");}
  async function readVisit(encounter:string){try{const result=await api({action:"visit-read",encounter});setVisit(result.visit);}catch{setVisit(null);}}
  function signOut(){clearAudio();resetNote();setHistory([]);setEncounters([]);setVisit(null);setHandoffs([]);setHandoffDetail(null);setSelectedNote("");setId("");setStage("signin");void run(async()=>{await api({action:"sign-out"});});}
  async function selectEncounter(value:string){
@@ -80,6 +82,7 @@ export default function ClinicalScribe(){
  {visit.status==="clinician_started"&&<button className={styles.button} disabled={busy||recording||localActive} onClick={()=>void run(async()=>{const result=await api({action:"visit-complete",encounter:id});setVisit(result.visit);})}>Mark consultation completed</button>}
  {visit.status==="clinician_completed"&&<p>Consultation marked complete. Review and save your note, then create the linked billing-review handoff.</p>}
  {!visit.room_url&&visit.status!=="clinician_completed"&&<p className={styles.notice}>No active approved provider room. Contact clinic administration.</p>}</>:<p>This encounter has not been provisioned for virtual care. No video link is generated.</p>}</section>}
+ {id&&refills&&<ClinicalRefills key={id} encounter={id}/>}
  {id&&<div className={styles.grid}><section className={styles.card}><h2>Voice dictation</h2><p>Record clinician dictation, stop, then submit for approved transcription. Review every word before adding it. Do not record a patient conversation without required consent; use a headset and pause/mute the video call if needed.</p>
  {!dictation?<p className={styles.notice}>Transcription disabled until vendor approval.</p>:<><label className={styles.check}><input type="checkbox" checked={consent} disabled={recording||busy||!!audio} onChange={e=>setConsent(e.target.checked)}/>I confirm applicable patient permission and clinic recording policy.</label>
  <div className={styles.actions}><button className={styles.button} disabled={busy||recording||localActive||!consent||!!audio} onClick={()=>void start()}>Start recording</button><button disabled={!recording} onClick={()=>recorder.current?.stop()}>Stop recording</button><button disabled={busy||(!recording&&!audio&&!transcript)} onClick={clearAudio}>Discard</button></div>
@@ -97,3 +100,4 @@ export default function ClinicalScribe(){
  </>}
  </>;
 }
+

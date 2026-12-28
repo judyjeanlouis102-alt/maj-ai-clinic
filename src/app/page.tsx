@@ -6,6 +6,7 @@ import { isIsolatedRehearsal } from "@/lib/release-mode";
 const modules = [
   {title:"Clinical Scribe", copy:"Organize encounter statements into unsigned SOAP drafts and review missing documentation before clinical approval.", items:["Structured SOAP notes","Documentation review"], icon:"doc", key:"scribe"},
   {title:"Revenue cycle", copy:"Review professional claims, identify potential denials and prepare evidence for professional approval.", items:["Claim review & payer rules","Reimbursement & appeals"], icon:"claim", key:"claims"},
+  {title:"Medication Refills", copy:"Organize existing-medication renewal requests, document clinician review, and prepare a prescriber handoff.", items:["Refill request inbox","Review and follow-up history"], icon:"doc", key:"refills"},
   {title:"Practice operations", copy:"Coordinate the work behind every visit, from appointment schedules to patient-facing care workflows.", items:["Appointment workflow","Telehealth workspace"], icon:"calendar", key:"schedule"},
 ];
 
@@ -55,7 +56,7 @@ export default function LandingPage() {
     </section>
     <section className={styles.platform} id="platform">
       <div className={styles.sectionIntro}><div className={styles.introTitle}><p className={styles.sectionKicker}>CONNECTED WORKFLOWS</p><h2>Explore the wider workflow.</h2></div><p>The following sample workflows are available to explore. Real-world operation is not represented by the demonstration.</p></div>
-      <div className={styles.moduleGrid}>{modules.map(module=><article className={styles.module} key={module.title}><span className={styles.moduleIcon} aria-hidden="true"><i className={styles[module.icon]}/></span><h3>{module.title}</h3><p>{module.copy}</p><ul>{module.items.map(item=><li key={item}>{item}</li>)}</ul><Link className={styles.moduleLink} href={rehearsal?entry:"/workspace?view="+module.key}>Explore workflow </Link></article>)}</div>
+      <div className={styles.moduleGrid} style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(245px,100%),1fr))"}}>{modules.map(module=><article className={styles.module} key={module.title}><span className={styles.moduleIcon} aria-hidden="true"><i className={styles[module.icon]}/></span><h3>{module.title}</h3><p>{module.copy}</p><ul>{module.items.map(item=><li key={item}>{item}</li>)}</ul><Link className={styles.moduleLink} href={rehearsal?entry:"/workspace?view="+module.key}>Explore workflow </Link></article>)}</div>
     </section>
     <section id="workflow" className={styles.workflow}>
       <div><p className={styles.sectionKicker}>THE FINANCIAL LIFECYCLE</p><h2>From encounter<br/>to reconciliation.</h2><p>A structured path from documentation through payer evidence and payment review, with professional verification at each clinical decision.</p><Link href={rehearsal?entry:"/workspace?view=claims"} className={styles.workflowLink}>Open claim workflow →</Link></div>

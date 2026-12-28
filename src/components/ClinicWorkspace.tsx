@@ -8,17 +8,20 @@ import {
 } from "@/lib/workspace-sample";
 import styles from "./ClinicWorkspace.module.css";
 import SampleScribe from "./SampleScribe";
+import PracticeRefills from "./PracticeRefills";
+import {initialRefills,isOpenRefill} from "@/lib/refill-workflow";
 import PracticeTelehealth from "./PracticeTelehealth";
 import type {PracticeVisitPacket} from "@/lib/telehealth-practice";
 import {InsurancePractice,AuthorizationPractice,LabsPractice} from "./PracticeAncillary";
 
-type View = "overview"|"scribe"|"claims"|"schedule"|"telehealth"|"authorization"|"insurance"|"labs"|"documentation"|"payments"|"recovery";
+type View = "overview"|"scribe"|"claims"|"schedule"|"telehealth"|"authorization"|"insurance"|"labs"|"documentation"|"payments"|"recovery"|"refills";
 const tabs: {id:View;label:string;icon:string}[] = [
   {id:"overview",label:"Overview",icon:"◈"},
   {id:"scribe",label:"Scribe",icon:"✎"},
   {id:"schedule",label:"Schedule",icon:"▦"},
   {id:"telehealth",label:"Telehealth",icon:"▣"},
   {id:"documentation",label:"Documentation",icon:"≡"},
+  {id:"refills",label:"Medication Refills",icon:"✚"},
   {id:"labs",label:"Labs",icon:"⊞"},
   {id:"claims",label:"Claims",icon:"▤"},
   {id:"authorization",label:"Prior authorization",icon:"✓"},
@@ -43,6 +46,8 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
   const [reconciled,setReconciled]=useState(false);
   const [notice,setNotice]=useState("");
   const [scribeReset,setScribeReset]=useState(0);
+  const [refills,setRefills]=useState(initialRefills);
+  const [refillVisit,setRefillVisit]=useState<SampleVisitId|"">("");
   const [visitPacket,setVisitPacket]=useState<PracticeVisitPacket|null>(null);
   const selectedReview=reviewSampleClaim(selected);
   const payment=samplePayment();
@@ -51,23 +56,24 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
   const blocked=Object.values(claims).filter(s=>s==="Needs resolution").length;
   const visitCount=Object.values(visits).filter(s=>s!=="Completed").length;
   const go=(next:View)=>{setView(next);setNotice("");window.history.replaceState(null,"","/workspace?view="+next);};
+  const openRefills=(id:SampleVisitId)=>{setRefillVisit(id);go("refills");};
   const updateVisit=(id:SampleVisitId,expected:VisitStatus)=>{setVisits(old=>old[id]===expected?{...old,[id]:nextSampleVisitStatus(expected)}:old);setNotice("Sample visit status updated. No live appointment or message was sent.");};
   const openClaim=(id:SampleClaimId)=>{setSelected(id);go("claims");};
   const runChecks=()=>{const status=reviewStatus(selected);setClaims(current=>({...current,[selected]:status}));setNotice(status==="Checks passed"?"Sample checks passed. Review the findings before acknowledging.":"Sample claim is blocked or requires review. Resolve the findings before approval.");};
   const markReviewed=()=>{const status=acknowledgeSampleClaim(selected,claims[selected]);setClaims(current=>({...current,[selected]:status}));if(status==="Reviewed")setNotice("Marked reviewed in this sample workspace. Nothing was transmitted.");};
-  const reset=()=>{setVisitPacket(null);setScribeReset(n=>n+1);setClaims(initialClaims());setVisits(initialVisits());setDocs([]);setShowAppeal(false);setReconciled(false);setSelected("CLM-001");setFilter("all");setNotice("Sample workspace reset.");};
+  const reset=()=>{setRefills(initialRefills());setRefillVisit("");setVisitPacket(null);setScribeReset(n=>n+1);setClaims(initialClaims());setVisits(initialVisits());setDocs([]);setShowAppeal(false);setReconciled(false);setSelected("CLM-001");setFilter("all");setNotice("Sample workspace reset.");};
   const queue=(compact=false)=><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Claim</th><th>Service</th><th>Review focus</th><th>Status</th><th><span className={styles.srOnly}>Action</span></th></tr></thead><tbody>{sampleClaims.filter(c=>compact||filter==="all"||claims[c.id]===filter).map(c=><tr key={c.id} className={view==="claims"&&selected===c.id?styles.selectedRow:undefined}><td><strong>{c.id}</strong></td><td>{c.service}</td><td>{c.issue}</td><td><Status status={claims[c.id]} tone={claimTone(claims[c.id])}/></td><td><button className={styles.textButton} onClick={()=>openClaim(c.id)} aria-label={"Review "+c.id}>Review →</button></td></tr>)}</tbody></table>{!compact&&!sampleClaims.some(c=>filter==="all"||claims[c.id]===filter)&&<p className={styles.empty}>No claims in this status.</p>}</div>;
   return <main className={styles.shell}>
     <aside className={styles.sidebar}>
       <Link href="/" className={styles.brand} aria-label="MAJClinic home"><span className={styles.logo}>M<span>+</span></span><div>MAJClinic<small>MAJ HEALTH GROUP</small></div></Link>
       <div className={styles.navCaption}>PRACTICE WORKSPACE</div>
-      <nav className={styles.navigation} aria-label="Workspace navigation">{tabs.map(tab=><button key={tab.id} onClick={()=>go(tab.id)} aria-current={view===tab.id?"page":undefined} className={view===tab.id?styles.navActive:undefined}><span aria-hidden="true">{tab.icon}</span>{tab.label}</button>)}</nav>
+      <nav className={styles.navigation} aria-label="Workspace navigation">{tabs.map(tab=><button key={tab.id} onClick={()=>{if(tab.id==="refills")setRefillVisit("");go(tab.id);}} aria-current={view===tab.id?"page":undefined} className={view===tab.id?styles.navActive:undefined}><span aria-hidden="true">{tab.icon}</span>{tab.label}</button>)}</nav>
       <div className={styles.sidebarFooter}><span className={styles.userBadge}>MC</span><div>Practice team<small>Sample workspace</small></div></div>
     </aside>
     <div className={styles.content}>
       <header className={styles.topbar}><div><Link href="/">MAJClinic</Link><span> / {tabs.find(t=>t.id===view)?.label}</span></div><button onClick={reset} className={styles.outlineButton}>Reset sample records</button></header>
       <div className={styles.main}>
-        <div className={styles.safety}><span aria-hidden="true">ⓘ</span><p><strong>Sample-record workspace.</strong> Sample changes stay in this browser session. Practice voice may use the browser speech service. No real patient data, payer transmissions, bookings, video calls or payments.</p></div>
+        <div className={styles.safety}><span aria-hidden="true">ⓘ</span><p><strong>Sample-record workspace.</strong> Sample changes stay in this browser session. Practice voice may use the browser speech service. No real patient data, payer transmissions, bookings, video calls, prescriptions or payments.</p></div>
         {notice&&<div className={styles.feedback} role="status">{notice}</div>}
         {view==="overview"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>PRACTICE OVERVIEW</p><h1>Operations dashboard</h1><p>Manage the work behind each encounter.</p></div><span className={styles.date}>December 25, 2026 · Sample date</span></div>
@@ -77,12 +83,13 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
             <button onClick={()=>go("schedule")}><span>Open appointments</span><strong>{visitCount}</strong><small>View schedule →</small></button>
             <button onClick={()=>go("payments")}><span>Potential underpayment</span><strong>{money(payment.result.varianceCents??0)}</strong><small>Review reconciliation →</small></button>
           </div>
-          <div className={styles.moduleCards}>{[["scribe","Clinical Scribe","Type or dictate notes"],["telehealth","Telehealth","Virtual visit workflow"],["schedule","Appointment scheduling","Manage sample visits"],["insurance","Insurance network","Payer families and verification"],["authorization","Prior authorization","Readiness and evidence review"],["recovery","Denial recovery","Review sample appeals"]].map(([v,title,desc])=><button key={v} onClick={()=>go(v as View)}><strong>{title}</strong><small>{desc} →</small></button>)}</div>
+          <div className={styles.moduleCards}>{[["scribe","Clinical Scribe","Type or dictate notes"],["telehealth","Telehealth","Virtual visit workflow"],["schedule","Appointment scheduling","Manage sample visits"],["insurance","Insurance network","Payer families and verification"],["authorization","Prior authorization","Readiness and evidence review"],["recovery","Denial recovery","Review sample appeals"],["refills","Medication Refills",refills.filter(r=>isOpenRefill(r.status)).length+" open sample requests"]].map(([v,title,desc])=><button key={v} onClick={()=>go(v as View)}><strong>{title}</strong><small>{desc} →</small></button>)}</div>
           <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Claims work queue</h2><p>{reviewed} of {sampleClaims.length} sample claims acknowledged after checks.</p></div><button className={styles.primary} onClick={()=>go("claims")}>Open claims</button></div>{queue(true)}</section>
           <div className={styles.twoColumns}><section className={styles.panel}><h2>Today&apos;s schedule</h2><p className={styles.muted}>Fictional appointments</p>{sampleVisits.map(v=><div className={styles.listRow} key={v.id}><div><strong>{v.time} · {v.service}</strong><small>{v.method} · {v.id}</small></div><Status status={visits[v.id]} tone={visits[v.id]==="Completed"?"green":"slate"}/></div>)}<button className={styles.textButton} onClick={()=>go("schedule")}>Manage sample schedule →</button></section><section className={styles.panel}><h2>Documentation review</h2><p className={styles.muted}>{docs.length} of {documentationItems.length} items reviewed.</p><div className={styles.progress}><div style={{width:(docs.length/documentationItems.length*100)+"%"}}/></div>{documentationItems.map(item=><div className={styles.listRow} key={item}><span>{item}</span><Status status={docs.includes(item)?"Reviewed":"Pending"} tone={docs.includes(item)?"green":"slate"}/></div>)}<button className={styles.textButton} onClick={()=>go("documentation")}>Open documentation →</button><button className={styles.textButton} onClick={()=>go("scribe")}>Open Clinical Scribe →</button></section></div>
         </>}
         {view==="scribe"&&<SampleScribe key={scribeReset}/>}
-        {view==="telehealth"&&<PracticeTelehealth key={scribeReset} visits={visits} onCheckIn={id=>updateVisit(id,"Scheduled")} onComplete={id=>updateVisit(id,"Checked in")} onSchedule={()=>go("schedule")} packet={visitPacket} onPacket={setVisitPacket} onBilling={()=>go("claims")}/>}
+        {view==="refills"&&<PracticeRefills key={scribeReset+"-"+refillVisit} rows={refills} onChange={setRefills} initialVisit={refillVisit} onEncounter={id=>go(id==="VIS-003"?"telehealth":"schedule")}/>}
+        {view==="telehealth"&&<PracticeTelehealth key={scribeReset} visits={visits} onCheckIn={id=>updateVisit(id,"Scheduled")} onComplete={id=>updateVisit(id,"Checked in")} onSchedule={()=>go("schedule")} packet={visitPacket} onPacket={setVisitPacket} onBilling={()=>go("claims")} onRefills={openRefills}/>}
         {view==="insurance"&&<InsurancePractice/>}
         {view==="authorization"&&<AuthorizationPractice onOpen={()=>openClaim("CLM-002")}/>}
         {view==="labs"&&<LabsPractice/>}
@@ -101,7 +108,7 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
         </>}
         {view==="schedule"&&<>
           <div className={styles.heading}><div><p className={styles.kicker}>PRACTICE OPERATIONS</p><h1>Appointment schedule</h1><p>Work through fictional appointment statuses.</p></div><span className={styles.date}>December 25, 2026 · Sample date</span></div>
-          <section className={styles.panel}><h2>Today&apos;s appointments</h2><p className={styles.muted}>No notifications or bookings are sent.</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Time</th><th>Visit</th><th>Service</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>{sampleVisits.map(v=><tr key={v.id}><td><strong>{v.time}</strong></td><td>{v.id}</td><td>{v.service}</td><td>{v.method}</td><td><Status status={visits[v.id]} tone={visits[v.id]==="Completed"?"green":"slate"}/></td><td>{v.method==="Virtual"?<button className={styles.outlineButton} onClick={()=>go("telehealth")}>Open Telehealth</button>:<button className={styles.outlineButton} disabled={visits[v.id]==="Completed"} aria-label={(visits[v.id]==="Scheduled"?"Check in ":"Complete ")+v.id} onClick={()=>updateVisit(v.id,visits[v.id])}>{visits[v.id]==="Scheduled"?"Check in":visits[v.id]==="Checked in"?"Complete":"Completed"}</button>}</td></tr>)}</tbody></table></div></section>
+          <section className={styles.panel}><h2>Today&apos;s appointments</h2><p className={styles.muted}>No notifications or bookings are sent.</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Time</th><th>Visit</th><th>Service</th><th>Location</th><th>Status</th><th>Action</th></tr></thead><tbody>{sampleVisits.map(v=><tr key={v.id}><td><strong>{v.time}</strong></td><td>{v.id}</td><td>{v.service}</td><td>{v.method}</td><td><Status status={visits[v.id]} tone={visits[v.id]==="Completed"?"green":"slate"}/></td><td><button className={styles.textButton} aria-label={"Refills for "+v.id} onClick={()=>openRefills(v.id)}>Refills →</button>{" "}{v.method==="Virtual"?<button className={styles.outlineButton} onClick={()=>go("telehealth")}>Open Telehealth</button>:<button className={styles.outlineButton} disabled={visits[v.id]==="Completed"} aria-label={(visits[v.id]==="Scheduled"?"Check in ":"Complete ")+v.id} onClick={()=>updateVisit(v.id,visits[v.id])}>{visits[v.id]==="Scheduled"?"Check in":visits[v.id]==="Checked in"?"Complete":"Completed"}</button>}</td></tr>)}</tbody></table></div></section>
           <section className={styles.panel}><div className={styles.panelHeader}><div><h2>Virtual care & scheduling connections</h2><p>Live provider calendars and telehealth connections require verified clinic access.</p></div><Status status="Not connected" tone="amber"/></div><button className={styles.primary} onClick={()=>go("telehealth")}>Open Telehealth workspace</button></section>
         </>}
         {view==="documentation"&&<>
@@ -121,3 +128,4 @@ export default function ClinicWorkspace({initialView}:{initialView?:string}) {
     </div>
   </main>;
 }
+

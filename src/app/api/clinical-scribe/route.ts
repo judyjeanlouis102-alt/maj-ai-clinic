@@ -1,6 +1,7 @@
 import {validateNote} from "@/lib/clinical-note";
 import {approvedScribeRequest,boundedBody,clinicalScribeApproval,uuid} from "@/lib/clinical-scribe";
 import {scribeAuth,scribeDatabase,scribeResponse,verifiedScribeActor,verifiedVisitBillingActor} from "@/lib/clinical-scribe-server";
+import {clinicalRefillApproval} from "@/lib/clinical-refill";
 import {clinicalVisitApproval,verifiedDoxyRoom} from "@/lib/clinical-visit";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -50,7 +51,7 @@ export async function POST(req:Request){
     if(body.action==="encounters"){
       const {data,error}=await db.rpc("maj_scribe_list",{p_actor:actor});
       if(error)return scribeResponse({error:"Encounter access unavailable."},503);
-      return scribeResponse({role:"clinician",encounters:data,dictation:clinicalScribeApproval().dictation,localDictation:clinicalScribeApproval().localDictation,telehealth:visitApproval.enabled,billingHandoff:visitApproval.billing});
+      return scribeResponse({role:"clinician",encounters:data,dictation:clinicalScribeApproval().dictation,localDictation:clinicalScribeApproval().localDictation,telehealth:visitApproval.enabled,billingHandoff:visitApproval.billing,refills:clinicalRefillApproval(clinicalScribeApproval())});
     }
     if(!uuid(body.encounter))return scribeResponse({error:"Select an assigned encounter."},400);
     if(body.action==="local-dictation-authorize"){
@@ -91,3 +92,4 @@ export async function POST(req:Request){
     return scribeResponse({error:"Unknown action."},400);
   }catch{return scribeResponse({error:"Request unavailable or invalid."},400);}
 }
+

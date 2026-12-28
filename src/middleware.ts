@@ -4,7 +4,7 @@ import { configuredServerSupabaseEndpoint } from "./lib/supabase-endpoint";
 import { approvedScribeRequest, clinicalScribeApproval } from "./lib/clinical-scribe";
 import { isIsolatedRehearsal } from "./lib/release-mode";
 
-const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance", "billing"]);
+const protectedPages = new Set(["dashboard", "claims", "risk", "scribe", "labs", "scheduling", "telehealth", "insurance", "billing", "refills"]);
 const staffRoles = new Set(["admin", "clinic_admin", "clinician", "provider", "biller", "staff"]);
 
 export async function middleware(req: NextRequest) {
@@ -20,7 +20,7 @@ export async function middleware(req: NextRequest) {
     res.headers.set("Permissions-Policy", approvedScribeRequest(req.headers) && (clinicalScribeApproval().dictation||clinicalScribeApproval().localDictation) ? "microphone=(self), on-device-speech-recognition=(self)" : "microphone=()");
     return res;
   }
-  if (path === "/api/clinical-scribe" || path === "/api/clinical-scribe/transcribe") {
+  if (path === "/api/clinical-scribe" || path === "/api/clinical-scribe/transcribe" || path === "/api/clinical-scribe/refills") {
     if (!approvedScribeRequest(req.headers, clinicalScribeApproval(), req.method !== "GET")) {
       return NextResponse.json({error:"MAJClinic public demonstration only. Approved clinical access is unavailable."},{status:503,headers:{"Cache-Control":"no-store"}});
     }
@@ -34,7 +34,7 @@ export async function middleware(req: NextRequest) {
       {status:503,headers:{"Cache-Control":"no-store"}}
     );
     if (segment === "login" || protectedPages.has(segment)) {
-      const publicViews:Record<string,string>={scribe:"scribe",claims:"claims",risk:"authorization",labs:"labs",scheduling:"schedule",telehealth:"telehealth",insurance:"insurance",billing:"payments"};
+      const publicViews:Record<string,string>={scribe:"scribe",claims:"claims",risk:"authorization",labs:"labs",scheduling:"schedule",telehealth:"telehealth",refills:"refills",insurance:"insurance",billing:"payments"};
       return NextResponse.redirect(new URL(publicViews[segment] ? "/workspace?view="+publicViews[segment] : "/workspace",req.url),307);
     }
     return NextResponse.next();
@@ -101,3 +101,4 @@ export async function middleware(req: NextRequest) {
   }
 }
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+

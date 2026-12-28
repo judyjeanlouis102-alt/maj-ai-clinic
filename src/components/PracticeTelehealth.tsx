@@ -6,9 +6,9 @@ import styles from "./ClinicWorkspace.module.css";
 import PracticeDictation from "./PracticeDictation";
 import Link from "next/link";
 
-type Props={visits:Record<SampleVisitId,VisitStatus>;onCheckIn:(id:SampleVisitId)=>void;onComplete:(id:SampleVisitId)=>void;onSchedule:()=>void;packet:PracticeVisitPacket|null;onPacket:(packet:PracticeVisitPacket)=>void;onBilling:()=>void};
+type Props={visits:Record<SampleVisitId,VisitStatus>;onCheckIn:(id:SampleVisitId)=>void;onComplete:(id:SampleVisitId)=>void;onSchedule:()=>void;packet:PracticeVisitPacket|null;onPacket:(packet:PracticeVisitPacket)=>void;onBilling:()=>void;onRefills:(id:SampleVisitId)=>void};
 const virtualVisits=sampleVisits.filter(v=>v.method==="Virtual");
-export default function PracticeTelehealth({visits,onCheckIn,onComplete,onSchedule,packet,onPacket,onBilling}:Props){
+export default function PracticeTelehealth({visits,onCheckIn,onComplete,onSchedule,packet,onPacket,onBilling,onRefills}:Props){
  const [id,setId]=useState<SampleVisitId>(virtualVisits[0].id),[checks,setChecks]=useState<VirtualReadinessItem[]>([]),[inRoom,setInRoom]=useState(false);
  const [media,setMedia]=useState<"off"|"starting"|"on">("off"),[message,setMessage]=useState("");
  const stream=useRef<MediaStream|null>(null),video=useRef<HTMLVideoElement|null>(null),token=useRef(0),mounted=useRef(true);
@@ -48,6 +48,7 @@ export default function PracticeTelehealth({visits,onCheckIn,onComplete,onSchedu
    <div className={styles.actions}>{media==="off"?<button className={styles.outlineButton} onClick={()=>void testDevices()}>Test my camera &amp; microphone</button>:<button className={styles.outlineButton} onClick={stopPreview}>Stop device test</button>}{inRoom&&<button className={styles.primary} onClick={end}>End practice consultation</button>}</div>
    {message&&<div className={styles.feedback} role="status">{message}</div>}
    {inRoom&&<p className={styles.muted}>This is a local rehearsal, not a video call. Use the linked Scribe below while the visit is open. End the consultation to update the sample schedule.</p>}
+   {(!inRoom&&(status!=="Completed"||packet?.visitId===id))&&<button className={styles.outlineButton} onClick={()=>onRefills(id)}>Medication refills for {id} →</button>}
    {packet?.visitId===id&&<div className={styles.feedback}><strong>Billing review packet prepared for {id}.</strong> <button className={styles.textButton} onClick={onBilling}>Open linked claims workspace →</button></div>}
    <div className={styles.dictationWarning}><strong>Live telehealth is not connected.</strong><p>Real sessions require authenticated patient and clinician access, appointment-specific invitations, approved video/hosting services and verified clinic privacy policies. No Zoom meeting, message or external link is created. <Link href="/clinical-scribe"><strong>Open clinical staff access →</strong></Link></p></div>
   </section>
@@ -55,3 +56,4 @@ export default function PracticeTelehealth({visits,onCheckIn,onComplete,onSchedu
  {(inRoom||status==="Completed")&&<div id="visit-scribe"><div className={styles.heading}><div><p className={styles.kicker}>LINKED ENCOUNTER</p><h1>Visit documentation</h1><p>{id} · Type or dictate the note without leaving the consultation workflow.</p></div></div><PracticeDictation key={id} encounterId={id} initialPacket={packet?.visitId===id?packet:undefined} allowHandoff={status==="Completed"} onHandoff={(note,templateId)=>onPacket({visitId:id,note,templateId,status:"review_required"})}/></div>}
  </>;
 }
+
