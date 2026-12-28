@@ -15,18 +15,18 @@ export default function LandingPage() {
     <header className={styles.header}>
       <nav className={styles.nav} aria-label="Main navigation">
         <Link href="/" className={styles.brand} aria-label="MAJClinic home"><span className={styles.brandMark} aria-hidden="true">M<span>+</span></span><span>MAJ<span className={styles.brandLight}>Clinic</span><small>MAJ HEALTH GROUP</small></span></Link>
-        <div className={styles.navLinks}><a href="#platform">Platform</a><Link href={rehearsal?entry:"/workspace?view=scribe"}>Scribe</Link><Link href={rehearsal?entry:"/workspace?view=telehealth"}>Telehealth</Link><a href="#workflow">Workflow</a><a href="#availability">Availability</a></div>
-        <Link href={entry} className={styles.navButton}>{rehearsal?"Staff sign in":"Open workspace"} <span aria-hidden="true">↗</span></Link>
+        <div className={styles.navLinks}><a href="#evaluation">Specialties</a><a href="#trust">Trust &amp; safety</a><a href="#pilot">Founding practice</a><a href="#platform">Platform</a></div>
+        <Link href={entry} className={styles.navButton}>{rehearsal?"Staff sign in":"Explore sample workspace"}</Link>
       </nav>
     </header>
     <section className={styles.hero}>
       <div className={styles.heroInner}>
         <div className={styles.heroCopy}>
-          <p className={styles.eyebrow}>CLINICAL OPERATIONS & REVENUE CYCLE</p>
-          <h1>Medicine first.<br/><em>Operations,<br className={styles.desktopBreak}/> in sync.</em></h1>
-          <p className={styles.lead}>A unified workspace for clinical documentation, practice operations and the financial lifecycle of care.</p>
-          <div className={styles.actions}><Link href={entry} className={styles.primary}>{rehearsal?"Enter workspace":"Explore workspace"} <span aria-hidden="true">→</span></Link><Link href={rehearsal?entry:"/workspace?view=scribe"} className={styles.secondary}>Open Scribe</Link><Link href={rehearsal?entry:"/workspace?view=telehealth"} className={styles.secondary}>Open Telehealth</Link></div>
-          <p className={styles.heroNotice}>Workspace access is available with sample records. Live clinical and insurance connections remain pending.</p>
+          <p className={styles.eyebrow}>PRIOR AUTHORIZATION & PRACTICE OPERATIONS</p>
+          <h1>Find missing documentation.<br/><em>Before the next handoff.</em></h1>
+          <p className={styles.lead}>Explore how independent practices could organize prior authorization, documentation review and claims readiness in one place, without replacing their current EHR.</p>
+          <div className={styles.actions}><Link href={rehearsal?entry:"/workspace?view=authorization"} className={styles.primary}>Explore sample authorization workflow</Link><a href="#trust" className={styles.secondary}>Read trust &amp; safety</a><a href="mailto:info@majhealthgroup.org?subject=MAJClinic%20demo%20inquiry" className={styles.secondary}>Request a demo</a></div>
+          <p className={styles.heroNotice}>Evaluation only. Fictional records; no real patient data, live payer transactions, validated EHR integrations, or online paid enrollment.</p>
         </div>
         <div className={styles.product} aria-label="Illustration of the sample-record workspace">
           <div className={styles.productBar}><div className={styles.windowDots} aria-hidden="true"><i/><i/><i/></div><span>MAJClinic Workspace</span><span className={styles.productCaption}>Sample records</span></div>
@@ -53,14 +53,39 @@ export default function LandingPage() {
       </div>
     </section>
     <section className={styles.platform} id="platform">
-      <div className={styles.sectionIntro}><div className={styles.introTitle}><p className={styles.sectionKicker}>CONNECTED WORKFLOWS</p><h2>Every part of your practice.<br/>One place to work.</h2></div><p>Clinical and administrative teams need a shared view of the work—not another disconnected tool.</p></div>
-      <div className={styles.moduleGrid}>{modules.map(module=><article className={styles.module} key={module.title}><span className={styles.moduleIcon} aria-hidden="true"><i className={styles[module.icon]}/></span><h3>{module.title}</h3><p>{module.copy}</p><ul>{module.items.map(item=><li key={item}>{item}</li>)}</ul><Link className={styles.moduleLink} href={rehearsal?entry:"/workspace?view="+module.key}>Explore workflow <span aria-hidden="true">→</span></Link></article>)}</div>
+      <div className={styles.sectionIntro}><div className={styles.introTitle}><p className={styles.sectionKicker}>CONNECTED WORKFLOWS</p><h2>Explore the wider workflow.</h2></div><p>The following sample workflows are available to explore. Real-world operation is not represented by the demonstration.</p></div>
+      <div className={styles.moduleGrid}>{modules.map(module=><article className={styles.module} key={module.title}><span className={styles.moduleIcon} aria-hidden="true"><i className={styles[module.icon]}/></span><h3>{module.title}</h3><p>{module.copy}</p><ul>{module.items.map(item=><li key={item}>{item}</li>)}</ul><Link className={styles.moduleLink} href={rehearsal?entry:"/workspace?view="+module.key}>Explore workflow </Link></article>)}</div>
     </section>
     <section id="workflow" className={styles.workflow}>
       <div><p className={styles.sectionKicker}>THE FINANCIAL LIFECYCLE</p><h2>From encounter<br/>to reconciliation.</h2><p>A structured path from documentation through payer evidence and payment review, with professional verification at each clinical decision.</p><Link href={rehearsal?entry:"/workspace?view=claims"} className={styles.workflowLink}>Open claim workflow →</Link></div>
       <div className={styles.steps}>{[["Document","Review the encounter and required records."],["Validate","Check plan, codes, authorization and filing requirements."],["Approve","Resolve findings before a claim is approved."],["Reconcile","Review payment variance and appeal evidence."]].map(([title,copy],index)=><div key={title}><span className={styles.stepNumber}>{String(index+1).padStart(2,"0")}</span><div><h3>{title}</h3><p>{copy}</p></div></div>)}</div>
     </section>
-    <section id="availability" className={styles.availability}><div><p className={styles.sectionKicker}>WORKSPACE ACCESS</p><h2>Explore MAJClinic.</h2><p>The workspace currently uses sample records. Actual patient records, payer transmissions, bookings and telehealth are not enabled. Do not enter real patient or insurance information.</p></div><Link href={entry} className={styles.primary}>{rehearsal?"Staff sign in":"Open workspace"} <span aria-hidden="true">→</span></Link></section>
-    <footer className={styles.footer}><Link href="/" className={styles.footerBrand}>MAJClinic <small>MAJ HEALTH GROUP</small></Link><p>© 2026 MAJ Health Group</p><a href="#availability">Service availability</a></footer>
+
+    <section id="evaluation" className={styles.platform} style={{paddingTop:56,paddingBottom:45}}>
+      <div className={styles.sectionIntro}><div className={styles.introTitle}><p className={styles.sectionKicker}>EVALUATE WITH SAMPLE RECORDS</p><h2>Designed around the work your team does.</h2></div><p>Explore a relevant scenario, then try the sample workflow. These examples are fictional, not real patient cases or verified payer policies.</p></div>
+      <div className={styles.moduleGrid}>
+       {[{title:"Rheumatology",example:"Infusion authorization",copy:"Explore how staff could identify an unsigned encounter draft, missing supporting documentation, and a pending coverage check.",view:"authorization"},{title:"Internal medicine",example:"Encounter documentation",copy:"See a sample encounter-to-documentation workflow, including review and follow-up before any billing decision.",view:"scribe"},{title:"Orthopedics",example:"Procedure readiness",copy:"Explore a sample procedure and documentation review queue before administrative handoff.",view:"claims"}].map(scenario=><article key={scenario.title} className={styles.module}><p className={styles.sectionKicker} style={{flex:"initial",marginBottom:8}}>{scenario.example}</p><h3>{scenario.title}</h3><p>{scenario.copy}</p><Link className={styles.moduleLink} href={rehearsal?entry:"/workspace?view="+scenario.view}>Open sample workflow</Link></article>)}
+      </div>
+    </section>
+    <section id="trust" className={styles.platform} style={{paddingTop:20,paddingBottom:48}}>
+      <div className={styles.sectionIntro}><div className={styles.introTitle}><p className={styles.sectionKicker}>TRUST &amp; SAFETY</p><h2>Transparent about what is ready.</h2></div><p>We believe practices should see the limits of a product as clearly as its features. This is our current public evaluation scope, not a security certification.</p></div>
+      <div className={styles.moduleGrid}>
+        <article className={styles.module}><h3>Privacy boundary</h3><p>Use fictional records only. Ordinary live clinical and insurance transaction APIs are restricted in the public demonstration release. Never enter patient names, member IDs, real notes or other protected health information.</p><strong style={{fontSize:13,color:"#315771"}}>Sample-record evaluation only</strong></article>
+        <article className={styles.module}><h3>Clinical oversight</h3><p>Documentation and claims examples are for human review, not clinical decisions, coverage determinations, or guaranteed reimbursement. The demo does not validate payer policy or submit a claim.</p><strong style={{fontSize:13,color:"#315771"}}>Qualified review required</strong></article>
+        <article className={styles.module}><h3>Deployment readiness</h3><p>Production clinical use is not enabled. Appropriate business associate agreements, privacy and security assessments, validated integrations, and clinic approval must be completed before processing real clinical information.</p><strong style={{fontSize:13,color:"#795724"}}>Production readiness pending</strong></article>
+      </div>
+      <div style={{marginTop:24,border:"1px solid #dfe7eb",padding:"22px 24px",borderRadius:12,background:"#f6f9fb",lineHeight:1.65}}><h3 style={{fontSize:19,fontWeight:700,marginBottom:8}}>Our founder</h3><p style={{fontSize:15,color:"#536879",margin:0}}>MAJClinic is led by Judy Jean Louis, whose medical education in Haiti and healthcare experience inform the product’s focus on simpler practice workflows. No U.S. physician licensure is represented. The demonstration does not provide medical services.</p></div>
+    </section>
+    <section id="pilot" className={styles.platform} style={{paddingTop:16,paddingBottom:48}}>
+      <div className={styles.sectionIntro}><div className={styles.introTitle}><p className={styles.sectionKicker}>FOUNDING PRACTICE PROGRAM</p><h2>Start with one workflow.</h2></div><p>Proposed evaluation and pricing for independent practices, subject to commercial, legal, and technical readiness. No payment or subscription is available on this page.</p></div>
+      <div className={styles.moduleGrid}>
+        <article className={styles.module}><h3>15-minute walkthrough</h3><p>Explore fictional prior-authorization, claims and documentation examples. See whether the proposed workflow matches your team’s needs.</p><Link className={styles.moduleLink} href={rehearsal?entry:"/workspace?view=authorization"}>Explore free sample workspace</Link></article>
+        <article className={styles.module}><h3>14-day evaluation</h3><p>Proposed no-PHI evaluation using fictional records and practice-level estimates only. Establish a baseline and agree on a measurable administrative goal. No EHR migration.</p><strong style={{fontSize:13,color:"#315771"}}>No charge for the proposed evaluation</strong></article>
+        <article className={styles.module}><h3>Founding practice</h3><div style={{fontSize:35,fontWeight:720,letterSpacing:"-1px",marginBottom:9}}>$149 <span style={{fontSize:15,fontWeight:500,color:"#536879"}}>/ month</span></div><p>Proposed introductory subscription after the evaluation and required approvals. No long-term commitment proposed. No checkout is active; pricing and availability are not binding.</p><a className={styles.moduleLink} href="#availability">Service availability</a></article>
+      </div>
+      <div style={{marginTop:22,padding:"20px 24px",background:"#f0f4f6",borderRadius:10,color:"#193950",lineHeight:1.6}}><a href="mailto:info@majhealthgroup.org?subject=MAJClinic%20founding%20practice%20inquiry" className={styles.primary} style={{marginBottom:12}}>Inquire about an evaluation</a><p style={{fontSize:14,marginBottom:18}}>Email info@majhealthgroup.org for a practice inquiry. Do not send patient records, insurance identifiers or other sensitive information. An inquiry is not a purchase or reservation.</p><h3 style={{fontSize:18,fontWeight:700,marginBottom:8}}>What success would look like</h3><p style={{fontSize:15,margin:0}}>Agree on a sample workflow and measure time to review, missing items identified, and staff feedback. No savings or reimbursement outcomes are promised. We do not publish customer logos, outcome claims or endorsements without genuine evidence and permission.</p></div>
+    </section>
+    <section id="availability" className={styles.availability}><div><p className={styles.sectionKicker}>WORKSPACE ACCESS</p><h2>Explore MAJClinic.</h2><p>The workspace currently uses sample records. Actual patient records, payer transmissions, bookings and telehealth are not enabled. Do not enter real patient or insurance information.</p></div><Link href={entry} className={styles.primary}>{rehearsal?"Staff sign in":"Open workspace"} </Link></section>
+    <footer className={styles.footer}><Link href="/" className={styles.footerBrand}>MAJClinic <small>MAJ HEALTH GROUP</small></Link><p>© 2026 MAJ Health Group</p><a href="#trust">Trust &amp; safety</a><a href="#pilot">Founding practice</a><a href="mailto:info@majhealthgroup.org">Contact MAJ Health Group</a></footer>
   </main>;
 }
