@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import styles from "./page.module.css";
 import { isIsolatedRehearsal } from "@/lib/release-mode";
 
@@ -75,10 +76,15 @@ export default function LandingPage() {
         <article className={styles.module}><h3>Deployment readiness</h3><p>Production clinical use is not enabled. Appropriate business associate agreements, privacy and security assessments, validated integrations, and clinic approval must be completed before processing real clinical information.</p><strong style={{fontSize:13,color:"#795724"}}>Production readiness pending</strong></article>
       </div>
       <section id="founder" aria-labelledby="founder-title" style={{marginTop:30,border:"1px solid #dfe7eb",padding:"26px 24px",borderRadius:12,background:"#f6f9fb",lineHeight:1.65}}>
+        <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:24,marginBottom:24}}>
+          <Image src="/founder/judy-jean-louis.webp" alt="Professional portrait of Judy Jean Louis, founder of MAJ Health Group" width={176} height={176} unoptimized style={{display:"block",width:176,height:176,objectFit:"contain",borderRadius:14,border:"1px solid #d3dfe4",boxShadow:"0 6px 18px rgba(21,45,67,0.12)",flexShrink:0}} />
+          <div style={{flex:"1 1 240px",minWidth:0}}>
         <p className={styles.sectionKicker} style={{marginBottom:6}}>FOUNDER &amp; RESEARCH BACKGROUND</p>
         <h3 id="founder-title" style={{fontSize:"clamp(26px,3vw,36px)",fontWeight:740,letterSpacing:"-1px",margin:"0 0 4px"}}>Judy Jean Louis</h3>
         <p style={{fontSize:16,fontWeight:600,color:"#315771",margin:"0 0 16px"}}>Founder, MAJ Health Group · International Medical Graduate (IMG) · Epilepsy Researcher</p>
-        <p style={{fontSize:15,color:"#536879",margin:"0 0 22px",maxWidth:900}}>Judy Jean Louis combines medical education, public-health research, U.S. healthcare experience and healthcare software development. His work at MAJClinic focuses on designing administrative tools that respect clinical oversight and support independent medical practices.</p>
+        <p style={{fontSize:15,color:"#536879",margin:0,maxWidth:900}}>Judy Jean Louis combines medical education, public-health research, U.S. healthcare experience and healthcare software development. His work at MAJClinic focuses on designing administrative tools that respect clinical oversight and support independent medical practices.</p>
+          </div>
+        </div>
         <div className={styles.moduleGrid} style={{gap:14}}>
           <article className={styles.module} style={{background:"#fff",padding:20}}><h3 style={{fontSize:20}}>Medical education</h3><p style={{marginBottom:12}}>Université Notre-Dame d’Haïti, Faculty of Medicine and Health Sciences (2014–2022). Completed the medical curriculum; formal diploma documentation remains pending. Identified as an IMG in the American Epilepsy Society abstract record.</p><p style={{margin:0}}>Currently preparing for USMLE Step 1. No examination pass, ECFMG certification or U.S. physician licensure is claimed.</p></article>
           <article className={styles.module} style={{background:"#fff",padding:20}}><h3 style={{fontSize:20}}>Research &amp; healthcare</h3><p style={{marginBottom:12}}>Research interests include neurology, epilepsy stigma, community health and social inclusion. Conducted a cross-sectional survey involving 308 Haitian adults.</p><p style={{margin:0}}>U.S. direct-support healthcare experience and Good Clinical Practice (GCP) coursework through NIDA, informing an interest in clinical research and patient-centered systems.</p></article>
